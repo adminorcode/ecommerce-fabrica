@@ -41,7 +41,8 @@ final class UploadController
 
         $productId = isset($_POST['product_id']) ? absint($_POST['product_id']) : 0;
         $settings = ProductSettings::forProduct($productId);
-        if (!$settings->isUsable() || !$settings->allowImage) {
+        $product = wc_get_product($productId);
+        if (!$product instanceof \WC_Product || !$product->is_type('simple') || $product->get_status() !== 'publish' || !$product->is_purchasable() || !$product->is_in_stock() || !$settings->isUsable() || !$settings->allowImage) {
             wp_send_json_error(['message' => __('Este produto não aceita envio de imagem.', 'petshop-core')], 400);
         }
 
@@ -78,7 +79,7 @@ final class UploadController
 
         $specification = $settings->specification();
         $lowResolution = $specification instanceof ProductionSpecification
-            && ($image['width'] < $specification->widthPx() * 0.6 || $image['height'] < $specification->heightPx() * 0.6);
+            && ($image['width'] < $specification->productionWidthPx() * 0.6 || $image['height'] < $specification->productionHeightPx() * 0.6);
 
         wp_send_json_success([
             'token' => $token,
@@ -87,7 +88,7 @@ final class UploadController
             'dataUrl' => ImageProcessor::previewDataUrl($image['binary']),
             'lowResolution' => $lowResolution,
             'recommended' => $specification instanceof ProductionSpecification
-                ? sprintf('%d × %d px', $specification->widthPx(), $specification->heightPx())
+                ? sprintf('%d × %d px', $specification->productionWidthPx(), $specification->productionHeightPx())
                 : '',
         ]);
     }

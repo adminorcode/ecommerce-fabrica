@@ -297,6 +297,8 @@ const classifySuites = (files) => {
             || file.includes('personalizable-products')
             || file.includes('validate-012-personalization')
             || file.includes('validate-012-personalizer')
+            || file.includes('012-bandana')
+            || file.includes('012-browser-fixture')
             || file.includes('012-personalizador')
             || file.includes('012-sessoes-00')
             || file.includes('guia-personalizacao')
@@ -304,6 +306,9 @@ const classifySuites = (files) => {
         ) {
             suites.add('personalization-012');
             browserScripts.add('validate-012-personalizer-browser.mjs');
+            browserScripts.add('validate-012-personalizer-accessibility.mjs');
+            browserScripts.add('validate-012-personalizer-selection.mjs');
+            browserScripts.add('validate-012-bandana-shape-browser.mjs');
         }
         if (
             file.includes('030-frase-pedido-recebido')
@@ -502,6 +507,7 @@ const runFocusedSuites = (suites) => {
     }
     if (suites.has('personalization-012')) {
         evalFile('validate-012-personalization.php');
+        dockerCli('eval', 'require "/var/www/html/scripts/validate-012-editor-contract.php";');
         evalFile('smoke-012-order-flow.php');
     }
     if (suites.has('footer-023')) {
@@ -592,6 +598,12 @@ const runBrowserScripts = (browserScripts) => {
             const fixture = dockerCliOutput('eval', 'require "/var/www/html/scripts/setup-042-editor-fixture.php";');
             ensureLocalDir();
             writeFileSync(join(root, '.local', '042-editor-fixture.json'), fixture);
+        }
+        if (browserScripts.has('validate-012-personalizer-browser.mjs')) {
+            dockerCli('eval', 'require "/var/www/html/scripts/provision-012-bandana-shape.php";');
+            const fixture = dockerCliOutput('eval', 'require "/var/www/html/scripts/setup-012-browser-fixture.php";');
+            ensureLocalDir();
+            writeFileSync(join(root, '.local', '012-browser-fixture.json'), fixture);
         }
         for (const script of browserScripts) {
             try {

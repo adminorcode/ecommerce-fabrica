@@ -23,6 +23,30 @@ final class ProductConfiguration
         add_action('woocommerce_process_product_meta', [self::class, 'save']);
         add_action('admin_enqueue_scripts', [self::class, 'enqueueAdminAssets']);
         add_action('petshop_product_personalization_slot', [self::class, 'renderCallToAction']);
+        add_action('wp', [self::class, 'replaceSingleCartSurface']);
+    }
+
+    /** Required customization starts at the editor, without a competing direct-buy form. */
+    public static function replaceSingleCartSurface(): void
+    {
+        if (!function_exists('is_product') || !is_product()) {
+            return;
+        }
+        $product = wc_get_product(get_queried_object_id());
+        if (!$product instanceof \WC_Product || !$product->is_type('simple') || !$product->is_purchasable() || !$product->is_in_stock() || !ProductSettings::isEnabledFor($product->get_id())) {
+            return;
+        }
+        remove_action('woocommerce_single_product_summary', 'woocommerce_template_single_add_to_cart', 30);
+        add_action('woocommerce_single_product_summary', [self::class, 'renderEditorEntry'], 30);
+    }
+
+    public static function renderEditorEntry(): void
+    {
+        $product = wc_get_product(get_queried_object_id());
+        if ($product instanceof \WC_Product) {
+            self::renderCallToAction($product);
+            \Petshop\Core\WooCommerce\ProductDetails::renderShippingCalculator();
+        }
     }
 
     /**
@@ -77,7 +101,7 @@ final class ProductConfiguration
         self::renderMediaField(
             ProductSettings::META_MASK_ID,
             __('Máscara de recorte (PNG com transparência)', 'petshop-core'),
-            __('Define a área imprimível irregular. Opcional.', 'petshop-core'),
+            __('Contorno da linha de corte. Sem máscara, o corte é o retângulo da largura × altura.', 'petshop-core'),
             $settings->maskId
         );
 
@@ -102,19 +126,40 @@ final class ProductConfiguration
             'label' => __('DPI alvo', 'petshop-core'),
             'type' => 'number',
             'custom_attributes' => ['step' => '1', 'min' => '72', 'max' => '600'],
-            'description' => __('Entre 72 e 600. O arquivo final usa mm ÷ 25,4 × DPI.', 'petshop-core'),
+            'description' => __('Entre 72 e 600. O corte usa mm ÷ 25,4 × DPI. A sangria aumenta o arquivo.', 'petshop-core'),
             'desc_tip' => true,
             'value' => (string) $settings->dpi,
         ]);
+        woocommerce_wp_text_input([
+            'id' => ProductSettings::META_BLEED_MM,
+            'label' => __('Sangria (mm)', 'petshop-core'),
+            'type' => 'number',
+            'custom_attributes' => ['step' => '0.1', 'min' => '0', 'max' => '25'],
+            'description' => __('Faixa além da linha de corte, nos dois lados. Entra no PNG. De 0 a 25 mm.', 'petshop-core'),
+            'desc_tip' => true,
+            'value' => $settings->bleedMm > 0 ? (string) $settings->bleedMm : '0',
+        ]);
+        woocommerce_wp_text_input([
+            'id' => ProductSettings::META_SAFE_MARGIN_MM,
+            'label' => __('Margem de segurança (mm)', 'petshop-core'),
+            'type' => 'number',
+            'custom_attributes' => ['step' => '0.1', 'min' => '0'],
+            'description' => __('Faixa interna da linha de corte. É só guia: o editor avisa se o texto sair dela.', 'petshop-core'),
+            'desc_tip' => true,
+            'value' => $settings->safeMarginMm > 0 ? (string) $settings->safeMarginMm : '0',
+        ]);
 
         $specification = $settings->specification();
-        if ($specification instanceof ProductionSpecification) {
+        $specificationError = $settings->specificationError();
+        if ($specificationError !== null && $settings->widthMm > 0 && $settings->heightMm > 0) {
+            echo '<p class="form-field"><span class="description">' . esc_html($specificationError) . '</span></p>';
+        } elseif ($specification instanceof ProductionSpecification) {
             echo '<p class="form-field"><span class="description">';
             echo esc_html(sprintf(
                 /* translators: 1: width in pixels, 2: height in pixels, 3: megapixels */
                 __('Arquivo de produção: %1$d × %2$d px (%3$s MP).', 'petshop-core'),
-                $specification->widthPx(),
-                $specification->heightPx(),
+                $specification->productionWidthPx(),
+                $specification->productionHeightPx(),
                 number_format_i18n($specification->megapixels(), 2)
             ));
             echo '</span></p>';
@@ -132,27 +177,7 @@ final class ProductConfiguration
             'label' => __('Permitir imagem do cliente', 'petshop-core'),
             'value' => $settings->allowImage ? 'yes' : 'no',
         ]);
-        woocommerce_wp_text_input([
-            'id' => ProductSettings::META_MAX_TEXT_BOXES,
-            'label' => __('Máximo de caixas de texto', 'petshop-core'),
-            'type' => 'number',
-            'custom_attributes' => ['step' => '1', 'min' => '1', 'max' => (string) ProductSettings::MAX_TEXT_BOXES],
-            'value' => (string) $settings->maxTextBoxes,
-        ]);
-        woocommerce_wp_text_input([
-            'id' => ProductSettings::META_FONTS,
-            'label' => __('Fontes permitidas', 'petshop-core'),
-            'description' => __('Lista separada por vírgula.', 'petshop-core'),
-            'desc_tip' => true,
-            'value' => implode(', ', $settings->fonts),
-        ]);
-        woocommerce_wp_text_input([
-            'id' => ProductSettings::META_COLORS,
-            'label' => __('Cores permitidas', 'petshop-core'),
-            'description' => __('Lista de cores hexadecimais separada por vírgula.', 'petshop-core'),
-            'desc_tip' => true,
-            'value' => implode(', ', $settings->colors),
-        ]);
+        echo '<p class="form-field">' . esc_html__('O editor usa fontes locais e cores livres. A quantidade de camadas é limitada somente pelos limites técnicos globais.', 'petshop-core') . '</p>';
 
         echo '</div></div>';
     }
@@ -180,27 +205,21 @@ final class ProductConfiguration
             self::saveOrDelete($productId, $metaKey, $attachmentId > 0 ? (string) $attachmentId : '');
         }
 
-        foreach ([ProductSettings::META_WIDTH_MM, ProductSettings::META_HEIGHT_MM] as $metaKey) {
+        foreach ([ProductSettings::META_WIDTH_MM, ProductSettings::META_HEIGHT_MM, ProductSettings::META_BLEED_MM, ProductSettings::META_SAFE_MARGIN_MM] as $metaKey) {
             $raw = isset($_POST[$metaKey]) && is_scalar($_POST[$metaKey]) ? wp_unslash((string) $_POST[$metaKey]) : '';
             $value = (float) str_replace(',', '.', $raw);
+            $isOffset = $metaKey === ProductSettings::META_BLEED_MM || $metaKey === ProductSettings::META_SAFE_MARGIN_MM;
+            if ($isOffset) {
+                $value = ProductSettings::normalizeOffset($value);
+                self::saveOrDelete($productId, $metaKey, $value > 0 ? (string) $value : '');
+                continue;
+            }
             self::saveOrDelete($productId, $metaKey, $value > 0 ? (string) round($value, 2) : '');
         }
 
         $dpi = isset($_POST[ProductSettings::META_DPI]) ? absint($_POST[ProductSettings::META_DPI]) : 0;
         self::saveOrDelete($productId, ProductSettings::META_DPI, (string) ProductSettings::normalizeDpi($dpi));
 
-        $maxTextBoxes = isset($_POST[ProductSettings::META_MAX_TEXT_BOXES]) ? absint($_POST[ProductSettings::META_MAX_TEXT_BOXES]) : 0;
-        self::saveOrDelete($productId, ProductSettings::META_MAX_TEXT_BOXES, (string) ProductSettings::normalizeTextBoxes($maxTextBoxes));
-
-        $fonts = isset($_POST[ProductSettings::META_FONTS]) && is_scalar($_POST[ProductSettings::META_FONTS])
-            ? ProductSettings::listFromCsv(wp_unslash((string) $_POST[ProductSettings::META_FONTS]))
-            : [];
-        self::saveOrDelete($productId, ProductSettings::META_FONTS, implode(', ', $fonts));
-
-        $colors = isset($_POST[ProductSettings::META_COLORS]) && is_scalar($_POST[ProductSettings::META_COLORS])
-            ? ProductSettings::colorsFromCsv(wp_unslash((string) $_POST[ProductSettings::META_COLORS]))
-            : [];
-        self::saveOrDelete($productId, ProductSettings::META_COLORS, implode(', ', $colors));
     }
 
     public static function enqueueAdminAssets(string $hookSuffix): void
@@ -233,11 +252,11 @@ final class ProductConfiguration
     public static function renderCallToAction(\WC_Product $product): void
     {
         $settings = ProductSettings::forProduct($product->get_id());
-        if (!$settings->isUsable() || !$product->is_purchasable()) {
+        if (!$settings->isUsable() || !$product->is_type('simple') || !$product->is_purchasable() || !$product->is_in_stock()) {
             return;
         }
 
-        $editorUrl = add_query_arg(self::QUERY_FLAG, '1', (string) get_permalink($product->get_id()));
+        $editorUrl = EditorSurface::editorUrl($product->get_id());
 
         echo '<div class="petshop-personalization-cta">';
         if (trim($settings->instruction) !== '') {

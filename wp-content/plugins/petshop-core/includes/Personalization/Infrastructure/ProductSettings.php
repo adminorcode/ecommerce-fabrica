@@ -20,6 +20,8 @@ final class ProductSettings
     public const META_WIDTH_MM = '_petshop_personalization_width_mm';
     public const META_HEIGHT_MM = '_petshop_personalization_height_mm';
     public const META_DPI = '_petshop_personalization_dpi';
+    public const META_BLEED_MM = '_petshop_personalization_bleed_mm';
+    public const META_SAFE_MARGIN_MM = '_petshop_personalization_safe_margin_mm';
     public const META_ALLOW_TEXT = '_petshop_personalization_allow_text';
     public const META_ALLOW_IMAGE = '_petshop_personalization_allow_image';
     public const META_MAX_TEXT_BOXES = '_petshop_personalization_max_text_boxes';
@@ -44,6 +46,8 @@ final class ProductSettings
         public readonly float $widthMm,
         public readonly float $heightMm,
         public readonly int $dpi,
+        public readonly float $bleedMm,
+        public readonly float $safeMarginMm,
         public readonly bool $allowText,
         public readonly bool $allowImage,
         public readonly int $maxTextBoxes,
@@ -66,6 +70,8 @@ final class ProductSettings
             (float) get_post_meta($productId, self::META_WIDTH_MM, true),
             (float) get_post_meta($productId, self::META_HEIGHT_MM, true),
             self::normalizeDpi((int) get_post_meta($productId, self::META_DPI, true)),
+            self::normalizeOffset((float) get_post_meta($productId, self::META_BLEED_MM, true)),
+            self::normalizeOffset((float) get_post_meta($productId, self::META_SAFE_MARGIN_MM, true)),
             get_post_meta($productId, self::META_ALLOW_TEXT, true) !== 'no',
             get_post_meta($productId, self::META_ALLOW_IMAGE, true) === 'yes',
             self::normalizeTextBoxes((int) get_post_meta($productId, self::META_MAX_TEXT_BOXES, true)),
@@ -90,10 +96,33 @@ final class ProductSettings
     public function specification(): ?ProductionSpecification
     {
         try {
-            return new ProductionSpecification($this->widthMm, $this->heightMm, $this->dpi);
+            return new ProductionSpecification(
+                $this->widthMm,
+                $this->heightMm,
+                $this->dpi,
+                $this->bleedMm,
+                $this->safeMarginMm
+            );
         } catch (\InvalidArgumentException) {
             return null;
         }
+    }
+
+    public function specificationError(): ?string
+    {
+        try {
+            new ProductionSpecification(
+                $this->widthMm,
+                $this->heightMm,
+                $this->dpi,
+                $this->bleedMm,
+                $this->safeMarginMm
+            );
+        } catch (\InvalidArgumentException $error) {
+            return $error->getMessage();
+        }
+
+        return null;
     }
 
     public function mockupUrl(): string
@@ -182,14 +211,24 @@ final class ProductSettings
             'maskUrl' => $this->maskUrl(),
             'allowText' => $this->allowText,
             'allowImage' => $this->allowImage,
-            'maxTextBoxes' => $this->maxTextBoxes,
-            'fonts' => $this->fonts,
+            'maxDesignBytes' => RetentionPolicy::maxDesignBytes(),
+            'maxUploadBytes' => RetentionPolicy::maxUploadBytes(),
+            'maxAssetsBytes' => RetentionPolicy::maxAssetsBytes(),
+            'maxMegapixels' => RetentionPolicy::maxMegapixels(),
+            'draftTtl' => RetentionPolicy::draftDays() * DAY_IN_SECONDS,
+            'fonts' => EditorFonts::names(),
             'colors' => $this->colors,
             'widthMm' => $this->widthMm,
             'heightMm' => $this->heightMm,
             'dpi' => $this->dpi,
+            'bleedMm' => $this->bleedMm,
+            'safeMarginMm' => $this->safeMarginMm,
             'widthPx' => $specification instanceof ProductionSpecification ? $specification->widthPx() : 0,
             'heightPx' => $specification instanceof ProductionSpecification ? $specification->heightPx() : 0,
+            'productionWidthPx' => $specification instanceof ProductionSpecification ? $specification->productionWidthPx() : 0,
+            'productionHeightPx' => $specification instanceof ProductionSpecification ? $specification->productionHeightPx() : 0,
+            'bleedInsetX' => $specification instanceof ProductionSpecification ? $specification->bleedInsetX() : 0,
+            'bleedInsetY' => $specification instanceof ProductionSpecification ? $specification->bleedInsetY() : 0,
         ];
     }
 
@@ -201,6 +240,15 @@ final class ProductSettings
     public function isColorAllowed(string $color): bool
     {
         return in_array(strtolower($color), array_map('strtolower', $this->colors), true);
+    }
+
+    public static function normalizeOffset(float $value): float
+    {
+        if (!is_finite($value) || $value < 0) {
+            return 0.0;
+        }
+
+        return round($value, 2);
     }
 
     public static function normalizeDpi(int $dpi): int

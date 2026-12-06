@@ -29,6 +29,7 @@ final class CartIntegration
         add_filter('woocommerce_add_cart_item_data', [self::class, 'addCartItemData'], 10, 3);
         add_filter('woocommerce_get_item_data', [self::class, 'renderItemData'], 10, 2);
         add_filter('woocommerce_cart_item_thumbnail', [self::class, 'renderThumbnail'], 10, 2);
+        add_filter('woocommerce_store_api_cart_item_images', [self::class, 'replaceStoreApiImages'], 10, 2);
         add_action('woocommerce_checkout_create_order_line_item', [self::class, 'copyToOrderItem'], 10, 3);
         add_action('woocommerce_cart_item_removed', [self::class, 'releaseRemovedItem'], 10, 2);
         add_action('woocommerce_cart_loaded_from_session', [self::class, 'rebindSessionPersonalizations'], 20);
@@ -146,6 +147,44 @@ final class CartIntegration
             esc_url(DownloadController::previewUrl($personalization->publicId)),
             esc_attr__('Prévia da personalização', 'petshop-core')
         );
+    }
+
+    /**
+     * Cart and Checkout Blocks read images from the Store API, not from the
+     * classic thumbnail filter.
+     *
+     * @param array<int, object> $images
+     * @param array<string, mixed> $cartItem
+     * @return array<int, object>
+     */
+    public static function replaceStoreApiImages(array $images, array $cartItem): array
+    {
+        $meta = self::cartItemMeta($cartItem);
+        if ($meta === null) {
+            return $images;
+        }
+
+        $previewUrl = DownloadController::previewUrl($meta['public_id']);
+        if (wp_parse_url($previewUrl, PHP_URL_HOST) === null) {
+            return $images;
+        }
+
+        $alt = __('Prévia da personalização', 'petshop-core');
+        $existingId = isset($images[0]->id) ? (int) $images[0]->id : 0;
+
+        return [
+            (object) [
+                'id' => $existingId,
+                'src' => $previewUrl,
+                'thumbnail' => $previewUrl,
+                'srcset' => '',
+                'sizes' => '',
+                'thumbnail_srcset' => '',
+                'thumbnail_sizes' => '',
+                'name' => $alt,
+                'alt' => $alt,
+            ],
+        ];
     }
 
     /**

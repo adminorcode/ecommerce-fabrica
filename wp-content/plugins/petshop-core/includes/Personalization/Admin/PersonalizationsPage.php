@@ -119,12 +119,9 @@ final class PersonalizationsPage
                 . '" style="max-width:100%;height:auto;border:1px solid #dcdcde;background:#fff">';
         }
         echo '<p><strong>' . esc_html__('Arquivos', 'petshop-core') . '</strong></p><ul>';
-        foreach (PersonalizationRepository::FILE_TYPES as $type) {
-            if (!isset($files[$type])) {
-                continue;
-            }
-            $file = $files[$type];
-            echo '<li><a href="' . esc_url(DownloadController::managedFileUrl($personalization->publicId, $type)) . '">'
+        foreach ($files as $file) {
+            $type = (string) $file['file_type'];
+            echo '<li><a href="' . esc_url(DownloadController::managedFileUrl($personalization->publicId, $type, (string) ($file['asset_id'] ?? ''))) . '">'
                 . esc_html(self::fileLabel($type)) . '</a> — '
                 . esc_html(size_format((int) $file['byte_size']));
             if (!empty($file['width_px']) && !empty($file['height_px'])) {
@@ -148,16 +145,7 @@ final class PersonalizationsPage
         self::detailRow(__('Pedido', 'petshop-core'), self::orderLabel($personalization));
         self::detailRow(
             __('Área de impressão', 'petshop-core'),
-            $specification === []
-                ? '—'
-                : sprintf(
-                    '%s × %s mm · %s DPI · %d × %d px',
-                    (string) ($specification['width_mm'] ?? '?'),
-                    (string) ($specification['height_mm'] ?? '?'),
-                    (string) ($specification['dpi'] ?? '?'),
-                    (int) ($specification['width_px'] ?? 0),
-                    (int) ($specification['height_px'] ?? 0)
-                )
+            self::printAreaLabel($specification)
         );
         self::detailRow(__('Hash do snapshot', 'petshop-core'), $personalization->snapshotHash);
         self::detailRow(__('Criado em', 'petshop-core'), get_date_from_gmt($personalization->createdAt, 'd/m/Y H:i'));
@@ -283,6 +271,30 @@ final class PersonalizationsPage
             '<div class="notice %s is-dismissible"><p>%s</p></div>',
             esc_attr($notices[$message][0]),
             esc_html($notices[$message][1])
+        );
+    }
+
+    /**
+     * @param array<string, mixed> $specification
+     */
+    private static function printAreaLabel(array $specification): string
+    {
+        if ($specification === []) {
+            return '—';
+        }
+
+        $productionWidth = (int) ($specification['production_width_px'] ?? $specification['width_px'] ?? 0);
+        $productionHeight = (int) ($specification['production_height_px'] ?? $specification['height_px'] ?? 0);
+
+        return sprintf(
+            '%s × %s mm acabados · sangria %s mm · margem %s mm · %s DPI · arquivo %d × %d px',
+            (string) ($specification['width_mm'] ?? '?'),
+            (string) ($specification['height_mm'] ?? '?'),
+            (string) ($specification['bleed_mm'] ?? '0'),
+            (string) ($specification['safe_margin_mm'] ?? '0'),
+            (string) ($specification['dpi'] ?? '?'),
+            $productionWidth,
+            $productionHeight
         );
     }
 

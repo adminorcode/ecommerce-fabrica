@@ -45,6 +45,7 @@ final class PersonalizationModule
         AccountIntegration::bootstrap();
         UploadController::bootstrap();
         DraftController::bootstrap();
+        \Petshop\Core\Personalization\Http\EditorCartController::bootstrap();
         DownloadController::bootstrap();
         PersonalizableProductsBlock::bootstrap();
         PersonalizationsPage::bootstrap();

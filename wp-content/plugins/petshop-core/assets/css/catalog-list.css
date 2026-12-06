@@ -1,0 +1,101 @@
+/*
+ * Listas do painel com colunas do Rank Math.
+ * O WordPress usa table-layout: fixed e, nas taxonomias, deixa a tabela na
+ * coluna da direita. A última célula encolhe até quebrar "Palavra-chave"
+ * letra por letra. A tabela passa a medir as colunas pelo conteúdo.
+ */
+
+body.edit-tags-php #col-container {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+}
+
+body.edit-tags-php #col-left,
+body.edit-tags-php #col-right {
+  float: none;
+  width: auto;
+  max-width: none;
+}
+
+body.edit-tags-php #col-left {
+  max-width: 36rem;
+}
+
+body.edit-tags-php #col-left .col-wrap,
+body.edit-tags-php #col-right .col-wrap {
+  padding: 0;
+}
+
+body.edit-tags-php .wp-list-table,
+body.edit-php .wp-list-table:has(.column-rank_math_seo_details),
+body.edit-php .wp-list-table:has(.column-rank_math_title),
+body.edit-php .wp-list-table:has(.column-rank_math_description),
+body.upload-php .wp-list-table:has(.column-rank_math_image_title),
+body.upload-php .wp-list-table:has(.column-rank_math_image_alt) {
+  table-layout: auto;
+}
+
+body.edit-tags-php .wp-list-table th,
+body.edit-tags-php .wp-list-table .column-posts,
+body.edit-php .wp-list-table .column-rank_math_seo_details,
+body.edit-php .wp-list-table .column-rank_math_title,
+body.edit-php .wp-list-table .column-rank_math_description,
+body.edit-tags-php .wp-list-table .column-rank_math_title,
+body.edit-tags-php .wp-list-table .column-rank_math_description,
+body.upload-php .wp-list-table .column-rank_math_image_title,
+body.upload-php .wp-list-table .column-rank_math_image_alt {
+  hyphens: manual;
+  -webkit-hyphens: manual;
+  overflow-wrap: break-word;
+  word-break: normal;
+}
+
+body.edit-tags-php .wp-list-table .column-posts,
+body.edit-tags-php .wp-list-table .column-thumb {
+  width: 1%;
+  white-space: nowrap;
+}
+
+body.edit-tags-php .wp-list-table .column-description,
+body.edit-tags-php .wp-list-table .column-rank_math_title,
+body.edit-tags-php .wp-list-table .column-rank_math_description,
+body.edit-php .wp-list-table .column-rank_math_title,
+body.edit-php .wp-list-table .column-rank_math_description,
+body.upload-php .wp-list-table .column-rank_math_image_title,
+body.upload-php .wp-list-table .column-rank_math_image_alt {
+  width: 18rem;
+  max-width: 18rem;
+  vertical-align: top;
+}
+
+body.edit-tags-php .wp-list-table td.column-description,
+body.edit-tags-php .wp-list-table td.column-rank_math_title,
+body.edit-tags-php .wp-list-table td.column-rank_math_description,
+body.edit-php .wp-list-table td.column-rank_math_title,
+body.edit-php .wp-list-table td.column-rank_math_description,
+body.upload-php .wp-list-table td.column-rank_math_image_title,
+body.upload-php .wp-list-table td.column-rank_math_image_alt {
+  line-height: 1.45;
+  max-height: 5.8em;
+  overflow: hidden;
+}
+
+body.edit-php .wp-list-table .column-rank_math_seo_details,
+body.edit-tags-php .wp-list-table .column-rank_math_seo_details {
+  width: 16rem;
+  min-width: 16rem;
+  max-width: 18rem;
+  vertical-align: middle;
+  white-space: normal;
+}
+
+body.edit-php .wp-list-table td.column-rank_math_seo_details,
+body.edit-php .wp-list-table td.column-rank_math_seo_details *,
+body.edit-tags-php .wp-list-table td.column-rank_math_seo_details,
+body.edit-tags-php .wp-list-table td.column-rank_math_seo_details * {
+  word-break: normal;
+  overflow-wrap: break-word;
+  hyphens: manual;
+  -webkit-hyphens: manual;
+}

@@ -12,6 +12,18 @@
 	min-height: 44px;
 }
 
+.petshop-personalization-confirmed {
+	margin: 0 0 var( --space-3, 16px );
+}
+
+.petshop-personalization-confirmed__image {
+	display: block;
+	width: min( 280px, 100% );
+	height: auto;
+	border-radius: var( --radius-sm, 8px );
+	background: var( --color-surface-soft, #f4f6f7 );
+}
+
 .petshop-personalization-thumb {
 	max-width: 64px;
 	height: auto;
@@ -92,8 +104,7 @@
 }
 
 .petshop-personalizer__text-input,
-.petshop-personalizer__select,
-.petshop-personalizer__file {
+.petshop-personalizer__select {
 	min-height: 44px;
 	border: 1px solid var( --color-border, #d5dbe0 );
 	border-radius: var( --radius-sm, 8px );
@@ -105,6 +116,52 @@
 	flex: 1 1 180px;
 }
 
+.petshop-personalizer__drop {
+	position: relative;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	gap: 4px;
+	margin-top: var( --space-3, 16px );
+	min-height: 88px;
+	padding: var( --space-3, 16px );
+	border: 2px dashed var( --color-brand-teal, #17676a );
+	border-radius: var( --radius-sm, 8px );
+	background: var( --color-surface-soft, #f4f6f7 );
+	color: var( --color-ink, #1c2428 );
+	text-align: center;
+	cursor: pointer;
+}
+
+.petshop-personalizer__drop:focus-visible,
+.petshop-personalizer__drop.is-dragover {
+	outline: 2px solid var( --color-focus, #17676a );
+	outline-offset: 2px;
+	background: var( --color-surface, #ffffff );
+}
+
+.petshop-personalizer__drop-title {
+	font-weight: 700;
+}
+
+.petshop-personalizer__drop-hint {
+	color: var( --color-muted, #5b6470 );
+	font-size: 0.85rem;
+}
+
+.petshop-personalizer__file {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	min-height: 0;
+	padding: 0;
+	margin: -1px;
+	overflow: hidden;
+	clip: rect( 0, 0, 0, 0 );
+	border: 0;
+}
+
 .petshop-personalizer__controls .button,
 .petshop-personalizer__actions .button {
 	min-height: 44px;
@@ -114,6 +171,34 @@
 	margin: 0 0 var( --space-2, 8px );
 	min-height: 1.5em;
 	color: var( --color-brand-teal-dark, #0f4c4f );
+}
+
+.petshop-personalizer__legend {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var( --space-3, 16px );
+	margin: var( --space-2, 8px ) 0 0;
+	padding: 0;
+	list-style: none;
+	font-size: 0.85rem;
+}
+
+.petshop-personalizer__legend-item::before {
+	content: "";
+	display: inline-block;
+	width: 18px;
+	margin-right: 6px;
+	border-top: 2px dashed currentColor;
+	vertical-align: middle;
+}
+
+.petshop-personalizer__legend-item--cut {
+	color: var( --color-brand-teal, #17676a );
+}
+
+.petshop-personalizer__legend-item--bleed,
+.petshop-personalizer__legend-item--safety {
+	color: var( --color-muted, #5b6470 );
 }
 
 .petshop-personalizer__actions {

@@ -99,6 +99,7 @@ final class CleanupScheduler
             'cancelled' => 0,
             'files_purged' => 0,
             'errors' => [],
+            'temporary_uploads' => UploadVault::cleanupExpired($dryRun),
         ];
 
         if ($dryRun) {

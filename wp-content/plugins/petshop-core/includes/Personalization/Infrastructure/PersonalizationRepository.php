@@ -89,7 +89,7 @@ final class PersonalizationRepository
             'order_item_id' => null,
             'status' => PersonalizationStatus::Draft->value,
             'status_version' => 1,
-            'design_schema_version' => Personalization::DESIGN_SCHEMA_VERSION,
+            'design_schema_version' => (int) (json_decode($designJson, true)['schema'] ?? 1),
             'design_json' => $designJson,
             'config_snapshot' => $configSnapshot,
             'text_summary' => (string) $data['text_summary'],
@@ -322,7 +322,7 @@ final class PersonalizationRepository
      *   content_hash: string
      * } $file
      */
-    public static function putFile(int $personalizationId, string $type, array $file): void
+    public static function putFile(int $personalizationId, string $type, array $file, string $assetId = ''): void
     {
         global $wpdb;
 
@@ -330,10 +330,14 @@ final class PersonalizationRepository
             throw new \InvalidArgumentException('Tipo de arquivo não suportado.');
         }
 
-        $existing = self::file($personalizationId, $type);
+        if ($assetId !== '' && !\Petshop\Core\Personalization\Domain\DesignDocument::validId($assetId)) {
+            throw new \InvalidArgumentException('Identificação de imagem inválida.');
+        }
+        $existing = self::file($personalizationId, $type, $assetId);
         $row = [
             'personalization_id' => $personalizationId,
             'file_type' => $type,
+            'asset_id' => $assetId,
             'relative_path' => $file['relative_path'],
             'mime_type' => $file['mime_type'],
             'extension' => $file['extension'],
@@ -355,13 +359,16 @@ final class PersonalizationRepository
         }
 
         $row['created_at'] = gmdate('Y-m-d H:i:s');
-        $wpdb->insert(self::filesTable(), $row);
+        if ($wpdb->insert(self::filesTable(), $row) === false) {
+            PrivateStorage::delete((string) $file['relative_path']);
+            throw new \RuntimeException('Falha ao registrar arquivo privado.');
+        }
     }
 
     /**
      * @return array{id: int, file_type: string, relative_path: string, mime_type: string, extension: string, byte_size: int, width_px: int|null, height_px: int|null, dpi_target: int|null, content_hash: string, created_at: string}|null
      */
-    public static function file(int $personalizationId, string $type): ?array
+    public static function file(int $personalizationId, string $type, string $assetId = ''): ?array
     {
         global $wpdb;
 
@@ -372,9 +379,10 @@ final class PersonalizationRepository
         $row = $wpdb->get_row(
             $wpdb->prepare(
                 'SELECT * FROM ' . self::filesTable()
-                . ' WHERE personalization_id = %d AND file_type = %s AND deleted_at IS NULL LIMIT 1',
+                . ' WHERE personalization_id = %d AND file_type = %s AND asset_id = %s AND deleted_at IS NULL LIMIT 1',
                 $personalizationId,
-                $type
+                $type,
+                $assetId
             ),
             ARRAY_A
         );
@@ -400,7 +408,9 @@ final class PersonalizationRepository
         $files = [];
         foreach (is_array($rows) ? $rows : [] as $row) {
             $normalized = self::normalizeFileRow($row);
-            $files[$normalized['file_type']] = $normalized;
+            $asset = (string) ($row['asset_id'] ?? '');
+            $normalized['asset_id'] = $asset;
+            $files[$normalized['file_type'] . ($asset !== '' ? '-' . $asset : '')] = $normalized;
         }
 
         return $files;
@@ -664,6 +674,7 @@ final class PersonalizationRepository
         return [
             'id' => (int) $row['id'],
             'file_type' => (string) $row['file_type'],
+            'asset_id' => (string) ($row['asset_id'] ?? ''),
             'relative_path' => (string) $row['relative_path'],
             'mime_type' => (string) $row['mime_type'],
             'extension' => (string) $row['extension'],

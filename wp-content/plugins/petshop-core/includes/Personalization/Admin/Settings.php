@@ -108,6 +108,18 @@ final class Settings
                 'custom_attributes' => ['min' => '4', 'max' => '200', 'step' => '1'],
             ],
             [
+                'title' => __('Tamanho máximo do documento (KB)', 'petshop-core'),
+                'id' => RetentionPolicy::OPTION_MAX_DESIGN_KB,
+                'type' => 'number', 'default' => '512',
+                'custom_attributes' => ['min' => '64', 'max' => '2048', 'step' => '1'],
+            ],
+            [
+                'title' => __('Total máximo de imagens por arte (MB)', 'petshop-core'),
+                'id' => RetentionPolicy::OPTION_MAX_ASSETS_MB,
+                'type' => 'number', 'default' => '64',
+                'custom_attributes' => ['min' => '8', 'max' => '256', 'step' => '1'],
+            ],
+            [
                 'type' => 'sectionend',
                 'id' => self::SECTION . '_options',
             ],

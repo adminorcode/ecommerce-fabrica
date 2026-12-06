@@ -54,9 +54,12 @@ final class AccountIntegration
         }
 
         $isEmail = did_action('woocommerce_email_header') > 0;
+        $receivedKey = isset($_GET['key']) && is_string($_GET['key']) ? sanitize_text_field(wp_unslash($_GET['key'])) : '';
+        $isImmediateConfirmation = function_exists('is_order_received_page') && is_order_received_page()
+            && $receivedKey !== '' && hash_equals((string) $order->get_order_key(), $receivedKey);
         $previewUrl = DownloadController::previewUrl(
             $personalization->publicId,
-            $isEmail ? (string) $order->get_order_key() : ''
+            $isEmail || $isImmediateConfirmation ? (string) $order->get_order_key() : ''
         );
 
         echo '<div class="petshop-personalization-order-item">';

@@ -17,6 +17,8 @@ final class RetentionPolicy
     public const OPTION_COMPLETED_DAYS = 'petshop_personalization_retention_completed_days';
     public const OPTION_MAX_UPLOAD_MB = 'petshop_personalization_max_upload_mb';
     public const OPTION_MAX_MEGAPIXELS = 'petshop_personalization_max_megapixels';
+    public const OPTION_MAX_DESIGN_KB = 'petshop_personalization_max_design_kb';
+    public const OPTION_MAX_ASSETS_MB = 'petshop_personalization_max_assets_mb';
 
     public const DEFAULT_DRAFT_DAYS = 7;
     public const DEFAULT_CART_DAYS = 14;
@@ -24,6 +26,16 @@ final class RetentionPolicy
     public const DEFAULT_COMPLETED_DAYS = 365;
     public const DEFAULT_MAX_UPLOAD_MB = 8;
     public const DEFAULT_MAX_MEGAPIXELS = 40;
+
+    public static function maxDesignBytes(): int
+    {
+        return max(64, min(2048, (int) get_option(self::OPTION_MAX_DESIGN_KB, 512))) * 1024;
+    }
+
+    public static function maxAssetsBytes(): int
+    {
+        return max(8, min(256, (int) get_option(self::OPTION_MAX_ASSETS_MB, 64))) * 1024 * 1024;
+    }
 
     public static function draftDays(): int
     {

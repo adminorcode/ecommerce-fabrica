@@ -66,7 +66,10 @@ $ensureAttachment = static function (string $basename, int $r, int $g, int $b): 
 
 $ensureProduct = static function (array $spec, int $mockupId): int {
     $productId = wc_get_product_id_by_sku($spec['sku']);
-    $product = $productId > 0 ? wc_get_product($productId) : new WC_Product_Simple();
+    if ($productId > 0) {
+        return $productId; // Never overwrite a merchant-edited product on reprovision.
+    }
+    $product = new WC_Product_Simple();
     if (!$product instanceof WC_Product) {
         throw new RuntimeException('Produto inválido para ' . $spec['sku']);
     }
@@ -107,24 +110,13 @@ $catalog = [
     [
         'sku' => 'PLAN012-BANDANA',
         'name' => 'Bandana personalizável — amostra 012',
-        'width' => 280.0,
-        'height' => 280.0,
+        'width' => 274.7,
+        'height' => 137.4,
         'dpi' => 150,
-        'allow_image' => false,
+        'allow_image' => true,
         'category' => 'bandanas',
         'mockup' => '012-bandana-mockup',
         'rgb' => [23, 103, 106],
-    ],
-    [
-        'sku' => 'PLAN012-LACO',
-        'name' => 'Laço personalizável — amostra 012',
-        'width' => 80.0,
-        'height' => 50.0,
-        'dpi' => 150,
-        'allow_image' => false,
-        'category' => 'lacos',
-        'mockup' => '012-laco-mockup',
-        'rgb' => [226, 112, 58],
     ],
     [
         'sku' => 'PLAN012-ADESIVO',
@@ -143,17 +135,6 @@ $ids = [];
 foreach ($catalog as $item) {
     $mockupId = $ensureAttachment($item['mockup'], $item['rgb'][0], $item['rgb'][1], $item['rgb'][2]);
     $ids[$item['sku']] = $ensureProduct($item, $mockupId);
-}
-
-$legacyId = wc_get_product_id_by_sku('PLAN012-READY');
-if ($legacyId > 0) {
-    update_post_meta($legacyId, ProductSettings::META_ENABLED, 'yes');
-    update_post_meta($legacyId, ProductSettings::META_WIDTH_MM, '100');
-    update_post_meta($legacyId, ProductSettings::META_HEIGHT_MM, '100');
-    update_post_meta($legacyId, ProductSettings::META_DPI, '150');
-    update_post_meta($legacyId, ProductSettings::META_ALLOW_TEXT, 'yes');
-    update_post_meta($legacyId, ProductSettings::META_ALLOW_IMAGE, 'yes');
-    $ids['PLAN012-READY'] = $legacyId;
 }
 
 \Petshop\Core\Personalization\PersonalizationModule::maybeMigrate();
