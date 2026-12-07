@@ -49,6 +49,7 @@
 | [042-repaginacao-login.md](./042-repaginacao-login.md) | Em validação | Login inspirado na referência: card, benefícios Gutenberg, fundo com pets e preservação dos fluxos WooCommerce. Header mobile e Escape do dropdown corrigidos e aprovados nos gates browser. Fechamento aguardando gates gerais locais (`run-gates`); GitHub Actions retirados em 2026-11-11. ClickUp [86e3p1dqh](https://app.clickup.com/t/86e3p1dqh) — Open. |
 | [043-desconto-meio-pagamento.md](./043-desconto-meio-pagamento.md) | Concluído | Desconto por meio no item, vitrine, checkout e Playwright. Mergeado em master ([PR #18](https://github.com/adminorcode/ecommerce-fabrica/pull/18)). ClickUp [86e3p30ww](https://app.clickup.com/t/86e3p30ww) |
 | [044-produtos-sem-envio-fora-do-catalogo.md](./044-produtos-sem-envio-fora-do-catalogo.md) | Pendente | Produto sem peso ou sem dimensão de envio sai do catálogo e não pode ser comprado. ClickUp [86e31z0xw](https://app.clickup.com/t/86e31z0xw) |
+| [045-previa-personalizacao-em-foto.md](./045-previa-personalizacao-em-foto.md) | Pendente | Arte do comprador aplicada numa foto real do produto (3 pontos afins, máscara e sombra da foto) no editor e na revisão. ClickUp [1dfqjx6yb17](https://app.clickup.com/t/1dfqjx6yb17) |
 
 ## Ordem recomendada de execução
 
@@ -150,4 +151,4 @@ Plano 043 derivado do pedido do lojista (2026-10-12): porcentagem de desconto po
 
 Plano 044 derivado da tarefa ClickUp 86e31z0xw (2026-10-12): produto sem peso ou sem uma das dimensões de envio sai do catálogo e não pode ser comprado. O campo editorial Medidas não entra nessa regra.
 
-**Última atualização:** 2026-12-07 (Plano 012 concluído e fechado; pendências comerciais registradas no plano. GitHub Actions retirados; validação canônica em `Plans/008-TESTING.md`. Plano 043 concluído e mergeado. Plano 044 aberto. Plano 042: fechamento aguarda gates gerais locais. Plano 041 em andamento, aceite integral pendente)
+**Última atualização:** 2026-12-07 (Plano 012 concluído e fechado; pendências comerciais registradas no plano. GitHub Actions retirados; validação canônica em `Plans/008-TESTING.md`. Plano 043 concluído e mergeado. Plano 044 aberto. Plano 045 aberto. Plano 042: fechamento aguarda gates gerais locais. Plano 041 em andamento, aceite integral pendente)
