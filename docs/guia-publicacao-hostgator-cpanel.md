@@ -29,6 +29,19 @@ Verificacao:
 - Em `wp-config.php`, confirme `DB_NAME`, `DB_USER`, `DB_PASSWORD` e `DB_HOST`.
 - Em Aparencia > Temas, confirme que `Blocksy` aparece instalado.
 
+Configuracao obrigatoria do servidor (uma vez por dominio):
+
+- Em `wp-config.php`, antes de `/* That's all, stop editing!`, defina o storage privado das
+  personalizacoes fora do document root, com o caminho da conta (`/home*/<usuario>`):
+  `define( 'PETSHOP_PERSONALIZATION_STORAGE', '/home2/<usuario>/petshop-personalizations' );`
+  Sem essa constante o plugin tenta `/var/petshop-personalizations`, que nao e gravavel na
+  HostGator, e o editor responde "Não foi possível processar a imagem" a todo envio. O log
+  `wp-admin/error_log` registra "Não foi possível criar o diretório de storage".
+- O `.htaccess` da raiz precisa do bloco `# BEGIN WordPress` (regras de rewrite). Se a hospedagem
+  regravar o arquivo apenas com o bloco de cache, as paginas amigaveis (`/loja/`, `/carrinho/`)
+  passam a dar 404; em WordPress Admin > Configuracoes > Links permanentes, clique em Salvar para
+  regravar o bloco.
+
 ## 2. Gerar os pacotes corretos
 
 Na raiz do repositorio:
