@@ -122,7 +122,8 @@ final class StorefrontProductCard
     {
         global $product;
 
-        if (!$product instanceof \WC_Product_Variable) {
+        // Personalizable packs are chosen inside the editor, not with card chips.
+        if (!$product instanceof \WC_Product_Variable || \Petshop\Core\Personalization\Infrastructure\ProductSettings::isEnabledFor($product->get_id())) {
             return;
         }
 
@@ -197,17 +198,13 @@ final class StorefrontProductCard
             : __('Comprar', 'petshop-core');
 
         if (\Petshop\Core\Personalization\Infrastructure\ProductSettings::isEnabledFor($productId)) {
-            $url = add_query_arg(
-                self::PERSONALIZATION_QUERY_FLAG,
-                '1',
-                (string) get_permalink($productId)
-            );
+            $url = \Petshop\Core\Personalization\WooCommerce\EditorSurface::editorUrl($productId);
 
             return '<a class="button petshop-product-card__buy-now petshop-product-card__buy-now--personalizable"'
                 . ' href="' . esc_url($url) . '"'
                 . ' data-petshop-personalizable="1"'
                 . ' aria-label="' . esc_attr(sprintf(__('Personalizar %s', 'petshop-core'), $product->get_name())) . '">'
-                . self::buttonFaces(__('Comprar', 'petshop-core'))
+                . self::buttonFaces(__('Personalizar', 'petshop-core'))
                 . '</a>';
         }
 

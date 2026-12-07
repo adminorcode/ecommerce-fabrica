@@ -114,11 +114,20 @@ final class PrivateStorage
 
         $parent = dirname($full);
         if (!is_dir($parent)) {
-            wp_mkdir_p($parent);
+            if (!wp_mkdir_p($parent)) {
+                throw new \RuntimeException('Não foi possível criar o diretório do arquivo.');
+            }
+            self::handOffToWebUser($parent);
         }
 
         $resolvedParent = realpath($parent);
-        if ($resolvedParent === false || !str_starts_with($resolvedParent, $realRoot)) {
+        if ($resolvedParent === false) {
+            throw new \RuntimeException('Não foi possível confirmar o diretório do arquivo.');
+        }
+
+        $rootPrefix = rtrim(str_replace('\\', '/', $realRoot), '/') . '/';
+        $resolved = rtrim(str_replace('\\', '/', $resolvedParent), '/') . '/';
+        if (!str_starts_with($resolved, $rootPrefix)) {
             throw new \RuntimeException('Path traversal bloqueado.');
         }
 
@@ -193,6 +202,27 @@ final class PrivateStorage
         }
 
         return false;
+    }
+
+    /**
+     * WP-CLI runs as root and would otherwise leave shard directories the web
+     * server cannot write. New directories created by root are handed to www-data.
+     */
+    private static function handOffToWebUser(string $directory): void
+    {
+        if (!function_exists('posix_geteuid') || posix_geteuid() !== 0) {
+            return;
+        }
+
+        $webUser = 'www-data';
+        @chown($directory, $webUser);
+        @chgrp($directory, $webUser);
+        @chmod($directory, 0750);
+        $parent = dirname($directory);
+        if ($parent !== '' && $parent !== $directory && is_dir($parent)) {
+            @chown($parent, $webUser);
+            @chgrp($parent, $webUser);
+        }
     }
 
     private static function writeDenyHtaccess(string $path): void

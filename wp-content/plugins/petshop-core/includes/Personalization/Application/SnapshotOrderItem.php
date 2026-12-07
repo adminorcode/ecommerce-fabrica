@@ -22,6 +22,36 @@ final class SnapshotOrderItem
     public const META_SUMMARY = '_petshop_personalization_summary';
     public const META_HASH = '_petshop_personalization_hash';
     public const META_SCHEMA = '_petshop_personalization_schema';
+    public const META_OBSERVATION = '_petshop_personalization_observation';
+
+    /**
+     * Pack, quantity and size notes of the purchased line, read from the order item.
+     *
+     * @return array{pack: string, quantity: int, observation: string}|null
+     */
+    public static function purchaseDetails(Personalization $personalization): ?array
+    {
+        if ($personalization->orderItemId === null || $personalization->orderItemId <= 0) {
+            return null;
+        }
+        $item = \WC_Order_Factory::get_order_item($personalization->orderItemId);
+        if (!$item instanceof \WC_Order_Item_Product) {
+            return null;
+        }
+        $variation = $item->get_variation_id() > 0 ? wc_get_product($item->get_variation_id()) : null;
+        // The order item keeps the pack term even if the variation is later deleted.
+        $term = get_term_by('slug', (string) $item->get_meta(\Petshop\Core\Personalization\WooCommerce\PackCatalog::ATTRIBUTE, true), \Petshop\Core\Personalization\WooCommerce\PackCatalog::ATTRIBUTE);
+        $pack = $term instanceof \WP_Term ? $term->name : '';
+        if ($pack === '' && $variation instanceof \WC_Product_Variation) {
+            $pack = \Petshop\Core\Personalization\WooCommerce\PackCatalog::label($variation);
+        }
+
+        return [
+            'pack' => $pack,
+            'quantity' => (int) $item->get_quantity(),
+            'observation' => (string) $item->get_meta(self::META_OBSERVATION, true),
+        ];
+    }
 
     public static function forOrder(\WC_Order $order): void
     {

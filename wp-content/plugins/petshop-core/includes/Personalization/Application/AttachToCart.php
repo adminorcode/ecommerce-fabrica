@@ -56,7 +56,7 @@ final class AttachToCart
         }
 
         // A draft created before the WooCommerce session existed has no owner yet.
-        return $personalization->cartHash === null && $personalization->status === PersonalizationStatus::Draft;
+        return false;
     }
 
     public static function isUsableInCart(Personalization $personalization): bool

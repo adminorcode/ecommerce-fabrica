@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Petshop\Core;
 
+use Petshop\Core\Admin\CatalogListTable;
 use Petshop\Core\Admin\Customizer;
 use Petshop\Core\Cli\MigrateCommand;
 use Petshop\Core\Cli\PersonalizationCommand;
@@ -35,6 +36,7 @@ final class Plugin
     public static function bootstrap(): void
     {
         CategoryIcons::bootstrap();
+        CatalogListTable::bootstrap();
         StorefrontCatalog::bootstrap();
         StorefrontExperience::bootstrap();
         StorefrontBreadcrumbs::bootstrap();

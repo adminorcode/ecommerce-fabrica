@@ -12,7 +12,7 @@ defined('ABSPATH') || exit;
 final class SchemaMigrator
 {
     public const OPTION = 'petshop_personalization_schema_version';
-    public const VERSION = 1;
+    public const VERSION = 2;
 
     public static function maybeMigrate(): void
     {
@@ -69,6 +69,7 @@ final class SchemaMigrator
             id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
             personalization_id bigint(20) unsigned NOT NULL,
             file_type varchar(16) NOT NULL,
+            asset_id varchar(64) NOT NULL DEFAULT '',
             relative_path varchar(255) NOT NULL,
             mime_type varchar(100) NOT NULL,
             extension varchar(16) NOT NULL,
@@ -82,7 +83,7 @@ final class SchemaMigrator
             PRIMARY KEY  (id),
             KEY personalization_id (personalization_id),
             KEY file_type (file_type),
-            UNIQUE KEY personalization_type (personalization_id, file_type)
+            UNIQUE KEY personalization_asset (personalization_id, file_type, asset_id)
         ) {$charset};";
 
         $sqlHistory = "CREATE TABLE {$history} (
@@ -99,6 +100,11 @@ final class SchemaMigrator
 
         dbDelta($sqlPersonalizations);
         dbDelta($sqlFiles);
+        // dbDelta adds columns/indexes but never removes the v1 unique index.
+        $legacyIndex = $wpdb->get_var("SHOW INDEX FROM {$files} WHERE Key_name = 'personalization_type'");
+        if ($legacyIndex !== null) {
+            $wpdb->query("ALTER TABLE {$files} DROP INDEX personalization_type");
+        }
         dbDelta($sqlHistory);
     }
 }

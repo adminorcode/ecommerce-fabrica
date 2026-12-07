@@ -5,125 +5,128 @@ declare(strict_types=1);
 namespace Petshop\Core\Personalization\WooCommerce;
 
 use Petshop\Core\Personalization\Http\UploadController;
+use Petshop\Core\Personalization\Http\DraftController;
+use Petshop\Core\Personalization\Http\EditorCartController;
 use Petshop\Core\Personalization\Infrastructure\ProductSettings;
+use Petshop\Core\Personalization\Infrastructure\SessionIdentity;
 
 defined('ABSPATH') || exit;
 
-/**
- * Loads the bundled Fabric.js editor on enabled product pages only.
- */
+/** Dedicated editor document, independent of storefront header/footer templates. */
 final class EditorSurface
 {
     public const FIELD_NAME = 'petshop_personalization';
 
     public static function bootstrap(): void
     {
-        add_action('wp_enqueue_scripts', [self::class, 'enqueueAssets'], 20);
-        add_action('wp_footer', [self::class, 'renderDialog']);
+        add_action('template_redirect', [self::class, 'route'], 0);
     }
 
-    public static function enqueueAssets(): void
+    public static function editorUrl(int $productId): string
     {
-        $settings = self::currentProductSettings();
-        if (!$settings instanceof ProductSettings) {
+        return home_url('/personalize/editor/' . $productId . '/');
+    }
+
+    public static function route(): void
+    {
+        if (is_product() && isset($_GET[ProductConfiguration::QUERY_FLAG]) && $_GET[ProductConfiguration::QUERY_FLAG] === '1') {
+            wp_safe_redirect(self::editorUrl(get_queried_object_id()), 302);
+            exit;
+        }
+        global $wp;
+        if (!$wp instanceof \WP || preg_match('#^personalize/editor/([1-9][0-9]*)/?$#D', $wp->request, $matches) !== 1) {
             return;
         }
+        $product = wc_get_product((int) $matches[1]);
+        $settings = ProductSettings::forProduct((int) $matches[1]);
+        if (!$product instanceof \WC_Product_Variable || !ProductSettings::isEnabledFor($product->get_id())) {
+            wp_die(esc_html__('Este produto não está disponível para personalização.', 'petshop-core'), esc_html__('Produto indisponível', 'petshop-core'), ['response' => 404]);
+        }
+        if (!WC()->session) {
+            wc_load_cart();
+        }
+        $packs = PackCatalog::packs($product);
+        $session = SessionIdentity::hash();
+        status_header(200);
+        nocache_headers();
+        header('X-Robots-Tag: noindex, nofollow');
+        remove_action('wp_footer', 'petshop_render_institutional_footer', 5);
+        self::enqueueAssets($settings, $packs, $session);
+        require plugin_dir_path(PETSHOP_CORE_FILE) . 'templates/personalizer.php';
+        exit;
+    }
 
+    /** @param list<array{id: int, label: string, price: float, min: int, max: int}> $packs */
+    private static function enqueueAssets(ProductSettings $settings, array $packs, ?string $session): void
+    {
         $base = plugin_dir_path(PETSHOP_CORE_FILE);
-        $fabricRelative = 'assets/personalizer/vendor/fabric.min.js';
-        if (!is_file($base . $fabricRelative)) {
-            error_log('Petshop personalization: fabric.min.js ausente; editor não carregado.');
-
-            return;
-        }
-
-        wp_enqueue_script(
-            'petshop-fabric',
-            plugins_url($fabricRelative, PETSHOP_CORE_FILE),
-            [],
-            (string) filemtime($base . $fabricRelative),
-            true
-        );
-
-        $editorRelative = 'assets/personalizer/editor.js';
-        wp_enqueue_script(
-            'petshop-personalizer',
-            plugins_url($editorRelative, PETSHOP_CORE_FILE),
-            ['petshop-fabric'],
-            is_file($base . $editorRelative) ? (string) filemtime($base . $editorRelative) : '1.0.0',
-            true
-        );
-
-        $styleRelative = 'assets/personalizer/editor.css';
-        wp_enqueue_style(
-            'petshop-personalizer',
-            plugins_url($styleRelative, PETSHOP_CORE_FILE),
-            [],
-            is_file($base . $styleRelative) ? (string) filemtime($base . $styleRelative) : '1.0.0'
-        );
-
+        wp_enqueue_script('petshop-fabric', plugins_url('assets/personalizer/vendor/fabric.min.js', PETSHOP_CORE_FILE), [], '5.3.0', true);
+        wp_enqueue_script('petshop-personalizer', plugins_url('assets/personalizer/editor-v2.js', PETSHOP_CORE_FILE), ['petshop-fabric'], (string) filemtime($base . 'assets/personalizer/editor-v2.js'), true);
+        $css = get_stylesheet_directory() . '/assets/css/personalizer.css';
+        wp_enqueue_style('petshop-personalizer', get_stylesheet_directory_uri() . '/assets/css/personalizer.css', [], is_file($css) ? (string) filemtime($css) : '2');
         wp_localize_script('petshop-personalizer', 'petshopPersonalizerConfig', [
             'ajaxUrl' => admin_url('admin-ajax.php', 'relative'),
             'nonce' => wp_create_nonce(UploadController::NONCE),
             'uploadAction' => UploadController::ACTION,
-            'draftAction' => \Petshop\Core\Personalization\Http\DraftController::ACTION,
-            'fieldName' => self::FIELD_NAME,
-            'autoOpen' => isset($_GET[ProductConfiguration::QUERY_FLAG]) && $_GET[ProductConfiguration::QUERY_FLAG] === '1',
+            'draftAction' => DraftController::ACTION,
+            'cartAction' => EditorCartController::ACTION,
             'product' => $settings->toEditorPayload(),
-            'i18n' => [
-                'title' => __('Personalizar produto', 'petshop-core'),
-                'close' => __('Fechar editor', 'petshop-core'),
-                'addText' => __('Adicionar texto', 'petshop-core'),
-                'addImage' => __('Enviar imagem', 'petshop-core'),
-                'remove' => __('Remover selecionado', 'petshop-core'),
-                'undo' => __('Desfazer', 'petshop-core'),
-                'redo' => __('Refazer', 'petshop-core'),
-                'reset' => __('Recomeçar', 'petshop-core'),
-                'confirm' => __('Confirmar arte', 'petshop-core'),
-                'confirming' => __('Gerando arquivos…', 'petshop-core'),
-                'confirmed' => __('Arte confirmada. Adicione o produto ao carrinho.', 'petshop-core'),
-                'font' => __('Fonte', 'petshop-core'),
-                'color' => __('Cor', 'petshop-core'),
-                'textPlaceholder' => __('Digite o texto', 'petshop-core'),
-                'lowResolution' => __('A imagem enviada tem resolução abaixo do recomendado para impressão.', 'petshop-core'),
-                'emptyCanvas' => __('Adicione texto ou imagem antes de confirmar.', 'petshop-core'),
-                'uploadError' => __('Não foi possível enviar a imagem.', 'petshop-core'),
-                'genericError' => __('Não foi possível salvar a arte agora. Tente novamente.', 'petshop-core'),
-                'maxTextReached' => __('Limite de caixas de texto atingido para este produto.', 'petshop-core'),
-                'imageAlreadyAdded' => __('Este produto aceita apenas uma imagem.', 'petshop-core'),
-                'required' => __('Personalize o produto antes de adicionar ao carrinho.', 'petshop-core'),
+            // Each pack is a variation; the total is the pack price × number of packs, in the store's format.
+            'packs' => $packs,
+            'observation' => [
+                'field' => CartIntegration::OBSERVATION_FIELD,
+                'min' => CartIntegration::OBSERVATION_MIN,
+                'max' => CartIntegration::OBSERVATION_MAX,
             ],
+            'currency' => [
+                'symbol' => html_entity_decode(get_woocommerce_currency_symbol(), ENT_QUOTES, 'UTF-8'),
+                'format' => html_entity_decode(get_woocommerce_price_format(), ENT_QUOTES, 'UTF-8'),
+                'decimals' => wc_get_price_decimals(),
+                'decimalSeparator' => wc_get_price_decimal_separator(),
+                'thousandSeparator' => wc_get_price_thousand_separator(),
+            ],
+            'sessionKey' => hash('sha256', ($session ?? '') . ':' . get_current_user_id()),
+            'i18n' => self::labels(),
         ]);
     }
 
-    public static function renderDialog(): void
+    /** @return array<string, string> */
+    private static function labels(): array
     {
-        if (!self::currentProductSettings() instanceof ProductSettings) {
-            return;
-        }
-
-        echo '<div class="petshop-personalizer" data-petshop-personalizer hidden>'
-            . '<div class="petshop-personalizer__backdrop" data-petshop-personalizer-close></div>'
-            . '<div class="petshop-personalizer__dialog" role="dialog" aria-modal="true"'
-            . ' aria-labelledby="petshop-personalizer-title" tabindex="-1" data-petshop-personalizer-dialog>'
-            . '<h2 id="petshop-personalizer-title" class="petshop-personalizer__title"></h2>'
-            . '<div class="petshop-personalizer__body" data-petshop-personalizer-body></div>'
-            . '</div></div>';
-    }
-
-    private static function currentProductSettings(): ?ProductSettings
-    {
-        if (!function_exists('is_product') || !is_product()) {
-            return null;
-        }
-
-        $product = wc_get_product(get_queried_object_id());
-        if (!$product instanceof \WC_Product || !$product->is_purchasable()) {
-            return null;
-        }
-
-        $settings = ProductSettings::forProduct($product->get_id());
-
-        return $settings->isUsable() ? $settings : null;
+        return [
+            'empty' => __('Adicione texto ou imagem para começar.', 'petshop-core'),
+            'newText' => __('Seu texto', 'petshop-core'),
+            'text' => __('Texto', 'petshop-core'), 'image' => __('Imagem', 'petshop-core'),
+            'select' => __('Selecionar camada', 'petshop-core'),
+            'lock' => __('Bloquear camada', 'petshop-core'), 'unlock' => __('Desbloquear camada', 'petshop-core'),
+            'saved' => __('Rascunho salvo nesta sessão.', 'petshop-core'),
+            'saving' => __('Salvando rascunho…', 'petshop-core'),
+            'restored' => __('Rascunho restaurado nesta sessão.', 'petshop-core'),
+            'expired' => __('O rascunho desta sessão expirou. Comece uma nova arte.', 'petshop-core'),
+            'storageError' => __('Não foi possível guardar o rascunho neste navegador. Mantenha esta página aberta.', 'petshop-core'),
+            'invalidFile' => __('Envie uma imagem JPEG, PNG ou WebP dentro dos limites indicados.', 'petshop-core'),
+            'limit' => __('A arte excede o limite técnico. Reduza o tamanho dos arquivos ou simplifique a composição.', 'petshop-core'),
+            'error' => __('Não foi possível concluir. Sua composição foi mantida; tente novamente.', 'petshop-core'),
+            'loading' => __('Preparando o editor…', 'petshop-core'),
+            'uploading' => __('Enviando imagens e gerando arquivos…', 'petshop-core'),
+            'lowResolution' => __('Uma imagem tem resolução abaixo do DPI recomendado. Reduza seu tamanho na arte ou envie uma imagem maior.', 'petshop-core'),
+            /* translators: %s: uploaded image file name. */
+            'lowResolutionNamed' => __('A imagem “%s” tem resolução abaixo do DPI recomendado. Reduza seu tamanho na arte ou envie uma imagem maior.', 'petshop-core'),
+            'resetDone' => __('Arte apagada. Use Desfazer para recuperar.', 'petshop-core'),
+            'panMode' => __('Mover vista ativo: arraste para deslocar a área. Toque em Mover vista de novo para editar os objetos.', 'petshop-core'),
+            'dropHere' => __('Solte as imagens para adicioná-las à arte.', 'petshop-core'),
+            'safetyWarning' => __('Um texto atravessa a margem de segurança e pode sair no corte.', 'petshop-core'),
+            'outsideWarning' => __('Parte de um texto fica fora da área de impressão e será cortada.', 'petshop-core'),
+            'ready' => __('Confira a prévia antes de adicionar ao carrinho.', 'petshop-core'),
+            'colorError' => __('Use uma cor no formato #RRGGBB.', 'petshop-core'),
+            'reset' => __('Apagar a composição e começar novamente?', 'petshop-core'),
+            'leave' => __('Há uma alteração ainda não salva neste navegador.', 'petshop-core'),
+            'zoom' => __('Zoom', 'petshop-core'),
+            'packRequired' => __('Escolha um pacote.', 'petshop-core'),
+            /* translators: %d: minimum number of characters. */
+            'observationShort' => __('Informe os tamanhos e observações com pelo menos %d caracteres.', 'petshop-core'),
+            /* translators: %d: maximum number of characters. */
+            'observationLong' => __('Use no máximo %d caracteres em tamanhos e observações.', 'petshop-core'),
+        ];
     }
 }

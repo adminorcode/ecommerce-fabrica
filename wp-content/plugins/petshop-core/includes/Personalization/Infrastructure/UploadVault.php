@@ -31,6 +31,12 @@ final class UploadVault
             'owner' => self::legacyOwner(),
         ], self::TTL);
 
+        // A private sidecar survives transient eviction, so expired originals
+        // remain discoverable by cron without querying transient internals.
+        PrivateStorage::writeBinary('temporary/' . $token . '.json', (string) wp_json_encode([
+            'relative_path' => $file['relative_path'], 'expires_at' => time() + self::TTL,
+        ]));
+
         return $token;
     }
 
@@ -38,6 +44,16 @@ final class UploadVault
      * @return array{relative_path: string, mime: string, extension: string, width: int, height: int, hash: string, bytes: int}|null
      */
     public static function claim(string $token, int $productId): ?array
+    {
+        $file = self::peek($token, $productId);
+        if ($file !== null) {
+            self::discard($token);
+        }
+        return $file;
+    }
+
+    /** Validate without consuming: finalization may fail and must remain retryable. */
+    public static function peek(string $token, int $productId): ?array
     {
         if (!PersonalizationRepository::isPublicId($token)) {
             return null;
@@ -56,8 +72,6 @@ final class UploadVault
             return null;
         }
 
-        delete_transient(self::PREFIX . $token);
-
         /** @var array{relative_path: string, mime: string, extension: string, width: int, height: int, hash: string, bytes: int} $file */
         $file = $record['file'];
 
@@ -71,6 +85,31 @@ final class UploadVault
         }
     }
 
+    /** @return array{candidates: int, deleted: int} */
+    public static function cleanupExpired(bool $dryRun = false): array
+    {
+        $report = ['candidates' => 0, 'deleted' => 0];
+        $directory = PrivateStorage::root() . '/temporary';
+        if (!is_dir($directory)) {
+            return $report;
+        }
+        foreach (glob($directory . '/*.json') ?: [] as $manifest) {
+            $relative = 'temporary/' . basename($manifest);
+            $record = json_decode(PrivateStorage::readBinary($relative), true);
+            if (!is_array($record) || !is_int($record['expires_at'] ?? null) || $record['expires_at'] > time()) {
+                continue;
+            }
+            $report['candidates']++;
+            if (!$dryRun) {
+                PrivateStorage::delete((string) $record['relative_path']);
+                PrivateStorage::delete($relative);
+                self::discard(basename($manifest, '.json'));
+                $report['deleted']++;
+            }
+        }
+        return $report;
+    }
+
     /**
      * @param array<string, mixed> $record
      */
@@ -79,8 +118,8 @@ final class UploadVault
         $userId = get_current_user_id();
         $storedUser = isset($record['user_id']) ? (int) $record['user_id'] : 0;
 
-        if ($userId > 0 && $storedUser > 0 && $userId === $storedUser) {
-            return true;
+        if ($storedUser > 0) {
+            return $userId === $storedUser;
         }
 
         $session = SessionIdentity::hash();
@@ -88,13 +127,6 @@ final class UploadVault
             ? $record['session_hash']
             : null;
         if ($session !== null && $storedSession !== null && hash_equals($storedSession, $session)) {
-            return true;
-        }
-
-        // Guest started the upload, then logged in before confirming the draft.
-        // Possession of the UUID token + same product is the binding; session hash
-        // often rotates when WooCommerce merges the cart after login.
-        if ($userId > 0 && $storedUser === 0 && ($storedSession !== null || isset($record['owner']))) {
             return true;
         }
 

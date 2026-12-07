@@ -69,6 +69,32 @@ foreach ($specs as $label => $spec) {
     if ($spec->widthPx() < 10 || $spec->heightPx() < 10) {
         $failures[] = sprintf('Spec %s gerou pixels inválidos.', $label);
     }
+    if ($spec->productionWidthPx() !== $spec->widthPx() || $spec->productionHeightPx() !== $spec->heightPx()) {
+        $failures[] = sprintf('Spec %s sem sangria mudou o arquivo de produção.', $label);
+    }
+}
+
+try {
+    $bandana = new ProductionSpecification(280.0, 280.0, 150, 3.0, 5.0);
+    if ($bandana->widthPx() !== 1654 || $bandana->productionWidthPx() !== 1689 || $bandana->productionHeightPx() !== 1689) {
+        $failures[] = 'Exemplo da bandana com sangria de 3 mm não gerou 1654 de corte e 1689 de produção.';
+    }
+} catch (Throwable $error) {
+    $failures[] = 'Exemplo da bandana com sangria falhou: ' . $error->getMessage();
+}
+
+try {
+    new ProductionSpecification(280.0, 280.0, 150, 26.0, 0.0);
+    $failures[] = 'Sangria acima de 25 mm deveria ser recusada.';
+} catch (InvalidArgumentException) {
+    // esperado
+}
+
+try {
+    new ProductionSpecification(280.0, 280.0, 150, 0.0, 140.0);
+    $failures[] = 'Margem que consome a peça deveria ser recusada.';
+} catch (InvalidArgumentException) {
+    // esperado
 }
 
 if (!PersonalizationStatus::Draft->canTransitionTo(PersonalizationStatus::Cart)) {

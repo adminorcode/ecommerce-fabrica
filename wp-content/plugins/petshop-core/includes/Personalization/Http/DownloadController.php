@@ -70,13 +70,13 @@ final class DownloadController
         return $orderKey !== '' ? add_query_arg('order_key', $orderKey, $url) : $url;
     }
 
-    public static function managedFileUrl(string $publicId, string $type): string
+    public static function managedFileUrl(string $publicId, string $type, string $assetId = ''): string
     {
-        return add_query_arg(
+        return add_query_arg('asset_id', $assetId, add_query_arg(
             '_petshop_nonce',
             wp_create_nonce(self::DOWNLOAD_NONCE),
             self::withCookieNonce(rest_url(self::REST_NAMESPACE . '/personalizations/' . $publicId . '/files/' . $type))
-        );
+        ));
     }
 
     public static function orderPackageUrl(int $orderId): string
@@ -103,6 +103,8 @@ final class DownloadController
 
     public static function servePreview(\WP_REST_Request $request): ?\WP_Error
     {
+        self::ensureCartSession();
+
         $personalization = PersonalizationRepository::findByPublicId((string) $request->get_param('public_id'));
         if (!$personalization instanceof Personalization) {
             return new \WP_Error('petshop_personalization_not_found', __('Personalização não encontrada.', 'petshop-core'), ['status' => 404]);
@@ -124,7 +126,11 @@ final class DownloadController
 
         $type = (string) $request->get_param('type');
 
-        return self::streamFile($personalization, $type, $type !== PersonalizationRepository::FILE_PREVIEW);
+        $assetId = (string) $request->get_param('asset_id');
+        if ($assetId !== '' && !\Petshop\Core\Personalization\Domain\DesignDocument::validId($assetId)) {
+            return new \WP_Error('petshop_file_not_found', __('Arquivo não disponível.', 'petshop-core'), ['status' => 404]);
+        }
+        return self::streamFile($personalization, $type, $type !== PersonalizationRepository::FILE_PREVIEW, $assetId);
     }
 
     public static function serveOrderPackage(\WP_REST_Request $request): ?\WP_Error
@@ -161,7 +167,9 @@ final class DownloadController
                 try {
                     $binary = PrivateStorage::readBinary((string) $file['relative_path']);
                 } catch (\Throwable) {
-                    continue;
+                    $zip->close();
+                    @unlink($tmp);
+                    return new \WP_Error('petshop_zip_incomplete', __('Um arquivo do pedido não está disponível. O pacote não foi gerado.', 'petshop-core'), ['status' => 409]);
                 }
                 $zip->addFromString(
                     sprintf('pedido-%d/%s/%s.%s', $orderId, $personalization->publicId, $type, (string) $file['extension']),
@@ -170,8 +178,9 @@ final class DownloadController
             }
             $zip->addFromString(
                 sprintf('pedido-%d/%s/resumo.txt', $orderId, $personalization->publicId),
-                $personalization->textSummary . "\n" . $personalization->snapshotHash . "\n"
+                self::packageSummary($personalization)
             );
+            $zip->addFromString(sprintf('pedido-%d/%s/design.json', $orderId, $personalization->publicId), $personalization->designJson);
         }
         $zip->close();
 
@@ -209,9 +218,38 @@ final class DownloadController
         return AttachToCart::isOwnedByCurrentVisitor($personalization);
     }
 
-    private static function streamFile(Personalization $personalization, string $type, bool $asAttachment): ?\WP_Error
+    private static function packageSummary(Personalization $personalization): string
     {
-        $file = PersonalizationRepository::file((int) $personalization->id, $type);
+        $lines = [$personalization->textSummary];
+        $details = \Petshop\Core\Personalization\Application\SnapshotOrderItem::purchaseDetails($personalization);
+        if ($details !== null) {
+            /* translators: 1: pack label, 2: number of packs */
+            $lines[] = sprintf(__('Pacote: %1$s × %2$d', 'petshop-core'), $details['pack'], $details['quantity']);
+            /* translators: %s: buyer observation with sizes */
+            $lines[] = sprintf(__('Tamanhos e observações: %s', 'petshop-core'), $details['observation']);
+        }
+        $lines[] = $personalization->snapshotHash;
+
+        return implode("\n", $lines) . "\n";
+    }
+
+    private static function ensureCartSession(): void
+    {
+        if (!function_exists('wc_load_cart') || !function_exists('WC')) {
+            return;
+        }
+
+        $wc = WC();
+        if (!is_object($wc) || (isset($wc->session) && is_object($wc->session))) {
+            return;
+        }
+
+        wc_load_cart();
+    }
+
+    private static function streamFile(Personalization $personalization, string $type, bool $asAttachment, string $assetId = ''): ?\WP_Error
+    {
+        $file = PersonalizationRepository::file((int) $personalization->id, $type, $assetId);
         if ($file === null) {
             return new \WP_Error('petshop_file_not_found', __('Arquivo não disponível.', 'petshop-core'), ['status' => 404]);
         }

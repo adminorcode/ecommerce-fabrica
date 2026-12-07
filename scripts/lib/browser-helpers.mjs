@@ -63,6 +63,9 @@ export const routeCanonicalNavigation = async (page, baseUrl) => {
           headers: { ...headers, Host: canonicalHost },
         });
       } catch (error) {
+        // A context closed (or navigated away) while an asset was still in flight:
+        // nobody awaits that response, so it is not a gate failure.
+        if (/Request context disposed|Target page, context or browser has been closed/.test(String(error.message))) return;
         // Playwright's full call log contains cookie headers. Keep diagnostic
         // errors useful without copying session credentials into gate output.
         throw new Error(`${request.method()} ${url.pathname}: ${String(error.message).split('\n')[0]}`);

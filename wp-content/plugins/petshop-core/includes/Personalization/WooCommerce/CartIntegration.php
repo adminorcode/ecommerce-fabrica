@@ -22,6 +22,9 @@ defined('ABSPATH') || exit;
 final class CartIntegration
 {
     public const CART_KEY = 'petshop_personalization';
+    public const OBSERVATION_FIELD = 'petshop_personalization_observation';
+    public const OBSERVATION_MIN = 3;
+    public const OBSERVATION_MAX = 500;
 
     public static function bootstrap(): void
     {
@@ -29,6 +32,7 @@ final class CartIntegration
         add_filter('woocommerce_add_cart_item_data', [self::class, 'addCartItemData'], 10, 3);
         add_filter('woocommerce_get_item_data', [self::class, 'renderItemData'], 10, 2);
         add_filter('woocommerce_cart_item_thumbnail', [self::class, 'renderThumbnail'], 10, 2);
+        add_filter('woocommerce_store_api_cart_item_images', [self::class, 'replaceStoreApiImages'], 10, 2);
         add_action('woocommerce_checkout_create_order_line_item', [self::class, 'copyToOrderItem'], 10, 3);
         add_action('woocommerce_cart_item_removed', [self::class, 'releaseRemovedItem'], 10, 2);
         add_action('woocommerce_cart_loaded_from_session', [self::class, 'rebindSessionPersonalizations'], 20);
@@ -64,7 +68,35 @@ final class CartIntegration
             return false;
         }
 
+        if (self::sanitizeObservation($_REQUEST[self::OBSERVATION_FIELD] ?? null) === null) {
+            wc_add_notice(self::observationError(), 'error');
+
+            return false;
+        }
+
         return true;
+    }
+
+    /** Free text with the sizes; required, trimmed and bounded. Null means invalid. */
+    public static function sanitizeObservation(mixed $raw): ?string
+    {
+        if (!is_string($raw)) {
+            return null;
+        }
+        $clean = trim(sanitize_textarea_field(wp_unslash($raw)));
+        $length = mb_strlen($clean);
+
+        return $length >= self::OBSERVATION_MIN && $length <= self::OBSERVATION_MAX ? $clean : null;
+    }
+
+    public static function observationError(): string
+    {
+        return sprintf(
+            /* translators: 1: minimum characters, 2: maximum characters */
+            __('Preencha “Tamanhos e observações” com %1$d a %2$d caracteres.', 'petshop-core'),
+            self::OBSERVATION_MIN,
+            self::OBSERVATION_MAX
+        );
     }
 
     /**
@@ -97,6 +129,7 @@ final class CartIntegration
             'summary' => $attached->textSummary,
             'hash' => $attached->snapshotHash,
             'schema' => $attached->designSchemaVersion,
+            'observation' => (string) self::sanitizeObservation($_REQUEST[self::OBSERVATION_FIELD] ?? null),
         ];
 
         // Distinct arts must never collapse into a single cart line.
@@ -122,6 +155,13 @@ final class CartIntegration
             'value' => $meta['summary'],
             'display' => esc_html($meta['summary']),
         ];
+        if ($meta['observation'] !== '') {
+            $itemData[] = [
+                'key' => __('Tamanhos e observações', 'petshop-core'),
+                'value' => $meta['observation'],
+                'display' => esc_html($meta['observation']),
+            ];
+        }
 
         return $itemData;
     }
@@ -149,6 +189,44 @@ final class CartIntegration
     }
 
     /**
+     * Cart and Checkout Blocks read images from the Store API, not from the
+     * classic thumbnail filter.
+     *
+     * @param array<int, object> $images
+     * @param array<string, mixed> $cartItem
+     * @return array<int, object>
+     */
+    public static function replaceStoreApiImages(array $images, array $cartItem): array
+    {
+        $meta = self::cartItemMeta($cartItem);
+        if ($meta === null) {
+            return $images;
+        }
+
+        $previewUrl = DownloadController::previewUrl($meta['public_id']);
+        if (wp_parse_url($previewUrl, PHP_URL_HOST) === null) {
+            return $images;
+        }
+
+        $alt = __('Prévia da personalização', 'petshop-core');
+        $existingId = isset($images[0]->id) ? (int) $images[0]->id : 0;
+
+        return [
+            (object) [
+                'id' => $existingId,
+                'src' => $previewUrl,
+                'thumbnail' => $previewUrl,
+                'srcset' => '',
+                'sizes' => '',
+                'thumbnail_srcset' => '',
+                'thumbnail_sizes' => '',
+                'name' => $alt,
+                'alt' => $alt,
+            ],
+        ];
+    }
+
+    /**
      * @param array<string, mixed> $values
      */
     public static function copyToOrderItem(\WC_Order_Item_Product $item, string $cartItemKey, array $values): void
@@ -164,6 +242,9 @@ final class CartIntegration
         $item->update_meta_data(SnapshotOrderItem::META_SUMMARY, $meta['summary']);
         $item->update_meta_data(SnapshotOrderItem::META_HASH, $meta['hash']);
         $item->update_meta_data(SnapshotOrderItem::META_SCHEMA, (string) $meta['schema']);
+        if ($meta['observation'] !== '') {
+            $item->update_meta_data(SnapshotOrderItem::META_OBSERVATION, $meta['observation']);
+        }
     }
 
     /**
@@ -197,7 +278,7 @@ final class CartIntegration
 
     /**
      * @param array<string, mixed> $cartItem
-     * @return array{public_id: string, summary: string, hash: string, schema: int}|null
+     * @return array{public_id: string, summary: string, hash: string, schema: int, observation: string}|null
      */
     public static function cartItemMeta(array $cartItem): ?array
     {
@@ -216,6 +297,7 @@ final class CartIntegration
             'summary' => (string) ($meta['summary'] ?? ''),
             'hash' => (string) ($meta['hash'] ?? ''),
             'schema' => (int) ($meta['schema'] ?? Personalization::DESIGN_SCHEMA_VERSION),
+            'observation' => (string) ($meta['observation'] ?? ''),
         ];
     }
 

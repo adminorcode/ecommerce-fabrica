@@ -1,18 +1,107 @@
 # Plano 012 — Personalizador de produtos e fila de produção
 
 **Status:** Em andamento  
+**ClickUp:** [Plano 012 — Personalizador de produtos e fila de produção](https://app.clickup.com/t/86e2re6au) — `in progress`.
 **Data:** 2026-08-03  
-**Atualização de produto:** 2026-08-19 — realinhamento do escopo do editor (página dedicada; bandana e adesivo; UX completa no JS)  
+**Atualização de produto:** 2026-11-11 — bandana triangular larga conforme guia do lojista; amostra M 274,7 × 137,4 mm
 **Branch sugerida:** `012-personalizador-produtos-e-fila-producao` / `codex/012-personalizador-produtos-e-fila-producao`  
 **Dependências:** [009-design-system-acessibilidade-e-checkout.md](./009-design-system-acessibilidade-e-checkout.md) e [007-refatoracao-petshop-core.md](./007-refatoracao-petshop-core.md) concluídos; implementar após o [013-alinhamento-usabilidade-paginas-woocommerce.md](./013-alinhamento-usabilidade-paginas-woocommerce.md)
 **Relacionamento:** entrega a área `Personalize` reservada nos Planos 004 e 005; não altera o catálogo convencional nem exige plugin de personalização de terceiros.
-**Referência de experiência (capacidade/UX, não copy nem marca):** [Editor de Design — Crie Camisetas Online](https://criecamisetasonline.com.br/design-editor/?product_id=4779&color=FFFFFF) — usar como norte de editor full-page com controle livre de objetos; **ignorar** parâmetro de cor na URL (não faz parte deste plano).
+**Referência histórica secundária (capacidade/UX, não copy nem marca):** [Editor de Design — Crie Camisetas Online](https://criecamisetasonline.com.br/design-editor/?product_id=4779&color=FFFFFF) — usar como norte de editor full-page com controle livre de objetos; **ignorar** parâmetro de cor na URL (não faz parte deste plano).
 
 **Base entregue pelo Plano 013 (2026-08-08):** existe um slot `petshop_product_personalization_slot` junto ao CTA, fixture `PLAN012-READY`, Cart/Checkout Blocks preservados e CRUD HPOS validado.
 
-**Estado da implementação (2026-08-19):** existe uma **base técnica** no `petshop-core` (tabelas, storage privado, Store API/HPOS, fila admin, Fabric empacotado, rascunho→pedido). Essa base **não** satisfaz o produto de personalização descrito abaixo: o editor atual (modal na PDP, ferramentas limitadas) **não** é critério de aceite. O plano só fecha quando o comprador tiver um editor dedicado, rico e usável para bandana e adesivo, no padrão de liberdade da referência.
+**Estado da implementação (2026-11-10):** editor 2D dedicado v2 implementado, com ferramentas de composição, revisão e compras locais por Blocks como convidado e cliente. Originais, snapshot HPOS, fila e downloads foram verificados. [Relatório de evidências](../docs/evidencias-012-editor-v2.md). O ticket permanece em andamento: aceite visual dos mockups comerciais, calibração física, gateways sandbox e gates globais ainda pendentes não são comprovados pelas compras locais.
 
 ## 0. Realinhamento de produto (obrigatório)
+
+### Pacotes e observação de tamanhos (2026-12-07)
+
+Decisão do lojista. Prevalece sobre qualquer menção a produto simples neste plano.
+
+- **Venda por pacote.** Todo produto personalizável é **variável**. Cada variação é um pacote "unidades × valor", por exemplo 10 unidades por R$ 50 e 20 unidades por R$ 80.
+- **Cadastro.** O pacote usa o atributo global **Pacote** (`pa_pacote`), com termos como "10 unidades". Preço, estoque e SKU são definidos em cada variação, no WooCommerce. Um produto simples com personalização habilitada não abre o editor, e a aba Personalização avisa o motivo.
+- **Escolha no editor.** O editor tem um seletor de pacote obrigatório. Ele lista as variações compráveis e em estoque com o nome do termo e o preço. A quantidade é o número de pacotes, e o total é o preço do pacote × a quantidade. A escolha do pacote não altera a arte e não exige nova revisão.
+- **Observação de tamanhos.** O campo **Tamanhos e observações** fica na revisão, é texto livre e obrigatório, com 3 a 500 caracteres. A orientação do campo é editada por produto na aba Personalização (**Orientação da observação**) e o provisionamento grava um valor inicial.
+- **Onde a observação aparece.** Ela é gravada no item do carrinho e no item do pedido. Aparece no carrinho, no checkout, na confirmação, em Minha conta, nos e-mails, no pedido do admin, na fila de produção e no pacote ZIP do pedido.
+- **Arte única.** A arte sai na medida cadastrada no produto, e a produção adapta pelos tamanhos anotados na observação.
+- **Vitrine e página do produto.** O card do produto personalizável mostra só "Personalizar", sem os chips de variação. A página do produto troca o formulário de variações pelo botão do editor.
+- **Validação no servidor.** O servidor confere se a variação pertence ao produto, se pode ser comprada e se tem estoque, e confere a observação. Qualquer outra forma de adicionar ao carrinho sem arte ou sem observação é recusada.
+- **Amostras e QA.** O provisionamento converte as amostras e as fixtures `PLAN012-*` e `QA012-*` em produtos variáveis com pacotes de 10 e 20 unidades. Produtos que já são variáveis são preservados.
+
+Inventário editorial deste item: os termos do atributo Pacote ficam em Produtos → Atributos; preço, estoque e SKU, na variação; a orientação da observação, na aba Personalização. O rótulo "Tamanhos e observações" é funcional e vem das traduções `petshop-core`.
+
+Critérios de aceite:
+
+- Compra de 2 pacotes de 10 unidades com observação, como convidado e como cliente, em 390 e 1440 px.
+- Observação visível no item do carrinho, no pedido, em Minha conta, no admin, na fila e no ZIP.
+- Finalizar sem observação e usar uma variação de outro produto são recusados.
+- Produto simples habilitado fica fora do editor e mostra o aviso no admin.
+
+### Contrato vigente — Zakeke 2D (2026-11-10)
+
+Alcance: editor dedicado de todo produto variável habilitado, vendido por pacotes (ver §0 Pacotes); lançamento e aceite comercial em bandana e adesivo. Este contrato prevalece sobre referências históricas a laço, imagem única, paleta restrita ou modal neste documento.
+
+Referências: [nova UI](https://www.zakeke.com/blog/introducing-the-new-zakeke-customizer-ui/), [demo](https://store.zakeke.com/products/custom-phone-case), [texto](https://zakeke.zendesk.com/hc/en-us/articles/4406007851282-Text-tool), [qualidade](https://zakeke.zendesk.com/hc/en-us/articles/360016059114-Warning-message-for-low-quality-images) e [área imprimível](https://zakeke.zendesk.com/hc/en-us/articles/360020902099-Print-Area). Referência de capacidade e interação; identidade visual Auteliê.
+
+Contrato: `/personalize/editor/{product_id}/`, desktop ≥1024 com painel lateral e propriedades contextuais; abaixo disso ferramentas inferiores e painel recolhível. Texto multilinha, fontes locais, tamanho, negrito/itálico, alinhamento e HEX; várias imagens JPEG/PNG/WebP; camadas com seleção/ordem/bloqueio/duplicação/exclusão; escala proporcional, rotação, zoom/pan/ajuste; histórico íntegro; rascunho temporário da sessão com expiração. Revisão com prévia limpa, preço/quantidade WooCommerce e retorno ou compra. Mudança invalida a confirmação.
+
+Design v2 preserva IDs, ordem, bloqueio, tipografia, transformações e associação de imagens. Coleção de originais privados substitui o upload único. Finalize rejeita erros explicitamente e não descarta objetos nem troca fontes/cores silenciosamente. Formato v1 continua legível e pedidos antigos imutáveis. O navegador compõe localmente e envia ao confirmar; servidor verifica limites, MIME, dimensões e ownership. Avisos de resolução efetiva e margem não bloqueiam a compra. Corte, sangria e tamanho exato seguem §16.
+
+Fora deste contrato: templates, cliparts, projetos na conta, frente/verso, variações além do pacote, preço por objeto, recorte avançado, texto curvo, efeitos, IA, 3D/AR e exportação vetorial. Sem SaaS obrigatório. Mockups representativos administráveis são gate de aceite; fixtures técnicas não equivalem a fotos reais.
+
+Inventário editorial: `/personalize/` em Gutenberg/mídia; nome, foto, preço e disponibilidade no produto WooCommerce; mockup, máscara, medidas, DPI, sangria, margem e instrução comercial na aba Personalização; rótulos funcionais em traduções. Reprovisionamento deve preservar edições.
+
+Passos e evidências (trabalho grande; sem commit/PR):
+
+- [x] Contratos/arquivos privados: schema e repository com múltiplos originais, DesignDocument v2 e CreateDraft; contrato PHP 29 verificações e pedidos 60 verificações, incluindo ownership, compatibilidade v1, downloads e ZIP incompleto.
+- [x] Rota dedicada e CTA: EditorSurface/ProductConfiguration/vitrine; browser verifica rota válida, indisponível e redirecionamento legado, com uma única entrada de personalização na PDP.
+- [x] Editor: JS e CSS do tema; browser com 3 textos + 2 imagens, propriedades, camadas, histórico, zoom/pan, restauração e expiração. Gate de teclado também verifica tipografia restaurada pela interface.
+- [x] Revisão/compra: retorno/alteração, falha/retry e clique duplo; pedidos locais 3345 (convidado) e 3346 (cliente), ambos com bandana e adesivo e quantidade 1 por linha. Quantidades seguem o WooCommerce.
+- [x] Produção: aviso de resolução aparece/desaparece com a escala; browser verifica PNG 1689×1689 (280 mm, 150 DPI, sangria 3 mm) e 1181×1181 do adesivo. Exportação exclui guias/mockup; calibração com a gráfica permanece pendente.
+- [ ] Aceite comercial final: matriz 390/768/1024/1440, teclado/toque, Blocks, HPOS, fila, conta e persistência técnica passaram; falta aprovar mockups comerciais e medidas reais, além dos gates globais listados no relatório.
+
+Comandos, resultados, cenários e limitações: [evidências do editor v2](../docs/evidencias-012-editor-v2.md). Capturas e logs locais em `.local/evidence/012-v2/`, sem credenciais versionadas. Checkboxes históricos sem evidência específica continuam pendentes.
+
+Correção de usabilidade solicitada após o aceite técnico: clicar em texto/imagem no canvas apenas seleciona o objeto, sem abrir automaticamente o painel completo ou redimensionar a área de trabalho. O editor inicia com ferramentas recolhidas em todas as larguras. Com uma seleção e painel fechado, um botão compacto **Editar seleção** abre as propriedades por ação explícita. Fechar e selecionar novamente mantém o painel recolhido; seleção, zoom, posição e arte permanecem. Provar por clique real no canvas nas quatro larguras e retorno às propriedades.
+
+Refinamento das propriedades solicitado em 2026-11-11: as oito ações de alinhamento, proporção, ordem, duplicação, bloqueio e exclusão usam ícones em duas linhas, com alvo de 44 × 44 px e rótulo traduzido no hover/foco e para leitor de tela. Tamanho/rotação permanecem campos explícitos. Bloquear/desbloquear atualiza ícone, estado e descrição sem alterar a ação existente. Rótulos funcionais em traduções `petshop-core`; nenhum conteúdo comercial novo.
+
+Atalhos de histórico: Ctrl+Z desfaz; Ctrl+Y e Ctrl+Shift+Z refazem. A edição nativa dos campos de formulário e do texto no canvas mantém seus atalhos próprios. Durante confirmação, atalhos da composição permanecem bloqueados.
+
+Revisão de UX de 2026-12-06 (PR #20): seis problemas corrigidos.
+
+- Texto, tamanho, cor, rotação e largura aparecem no canvas enquanto o comprador digita; o histórico só registra quando o campo perde o foco.
+- O tamanho do texto passou a ser exibido em mm com uma casa decimal; a rotação, em graus inteiros.
+- Um aviso aparece quando parte de um texto sai da forma de corte, mesmo em produto sem margem de segurança. A verificação usa as linhas escritas, não a caixa do texto.
+- A mensagem de canvas vazio some quando há arte.
+- Em peças não quadradas, a vista do editor mostra só a faixa da peça. O documento, o mockup e as exportações continuam em 720 × 720.
+- Abaixo de 1024 px, abrir uma ferramenta reduz a barra de compra a quantidade e "Revisar arte" e rola a arte para cima do painel.
+
+Segunda rodada da mesma revisão (média prioridade):
+
+- O upload virou área própria com "Escolher imagens", que também aceita arrastar e soltar sobre ela e sobre o canvas.
+- O canvas vazio mostra "Comece sua arte" com Adicionar texto e Enviar imagem.
+- Ferramentas e cadeados das camadas usam ícones SVG do mesmo conjunto das propriedades.
+- Recomeçar fica afastado, desativado sem arte e sem diálogo nativo; a ação pode ser desfeita e o status avisa isso.
+- O contorno da máscara inclui as bordas que tocam o limite da imagem, como o lado superior da bandana.
+- O aviso de resolução cita o arquivo.
+- Mover vista avisa que a seleção fica suspensa.
+- A revisão mostra medida da peça, quantidade, total pelo formato de preço do WooCommerce e os avisos antes da compra, sem repetir o preço unitário.
+
+Nenhum texto comercial novo: os rótulos ficam em traduções `petshop-core`.
+
+### Formato físico confirmado — 2026-11-11
+
+A bandana é triangular, com base horizontal superior e ponta central inferior. O guia fornecido pelo usuário informa P 208,4 × 106,1 mm; M 274,7 × 137,4 mm; G 353,5 × 176,8 mm; GG 424,2 × 212,1 mm. A largura é aproximadamente o dobro da altura; o P tem pequena diferença na proporção e suas medidas não devem ser arredondadas para 2:1.
+
+O usuário escolheu **M** para a amostra. Atualizar somente a amostra gerenciada e as fixtures QA: medidas 274,7 × 137,4 mm, máscara triangular preenchendo esse retângulo e mockup coerente. Não criar variações; os outros tamanhos permanecem como referência de cadastro. DPI/sangria/margem continuam administráveis. A amostra mantém a sangria cadastrada; QA usa 3 mm para comprovar produção **1658 × 847 px a 150 DPI**. O caso técnico histórico 280 × 280 mm → 1689 × 1689 permanece nos testes de regressão e deixa de representar o tamanho comercial da bandana.
+
+Entrega: script versionado de atualização das mídias gerenciadas, preservando mídias/medidas editadas e attachments antigos; seed novo em M; fixture e browser com dimensões independentes por eixo; teste de alfa do recorte triangular e comparação de snapshot antigo antes/depois. Origem de edição: produto → Personalização e Biblioteca de mídia. Não alterar artes já aprovadas ou pedidos históricos.
+
+- [x] Amostra M com máscara, mockup e medidas confirmadas; QA prepara mídia própria para sua sangria. PHP: 122 verificações, incluindo 18 artes históricas com conjunto de arquivos e hashes preservados.
+- [x] Browser de forma em 390/1440: recorte alfa triangular e produção 1658 × 847; matriz de edição/compra em 390/768/1024/1440 aprovada, pedidos M 3349/3353 e 60 verificações HPOS/fila/arquivos.
+- [x] Revisão independente `review_012_bandana_final` sem achados; guia de cadastro e relatório de evidências atualizados.
 
 ### Decisões fechadas
 
@@ -200,7 +289,7 @@ A migração substituirá a mensagem inicial “Personalização em preparação
 
 | Item | Onde o cliente edita | Persistência/regra |
 | --- | --- | --- |
-| Mockup, máscara, mm/DPI, limites, fontes, cores | Produto → Personalização | Meta do produto + Biblioteca de mídia |
+| Mockup, máscara, mm/DPI, sangria e margem | Produto → Personalização | Meta do produto + Biblioteca de mídia |
 | Instrução comercial no editor | Mesma aba | Texto sanitizado administrável |
 | Labels de ferramentas / erros | Traduções `petshop-core` | Funcional, sem campanha comercial |
 | Arte do comprador | Editor JS → finalize PHP | Não é conteúdo editorial da loja |
@@ -243,7 +332,7 @@ Estrutura indicativa após a base PSR-4 do Plano 007:
 
 ```text
 wp-content/plugins/petshop-core/
-├── src/Personalization/
+├── includes/Personalization/
 │   ├── Application/
 │   │   ├── CreateDraft.php
 │   │   ├── AttachToCart.php
@@ -363,7 +452,7 @@ Alterações posteriores no produto, mockup, máscara, fonte ou preço não modi
 - gerar nomes opacos no servidor, sem reutilizar nome enviado;
 - aplicar nonce, produto habilitado, vínculo com sessão e limitação de requisições;
 - nunca confiar em dimensões, MIME, caminhos ou JSON enviados pelo navegador;
-- limitar profundidade, quantidade de objetos e tamanho do JSON do canvas;
+- limitar profundidade e tamanho do JSON, bytes e pixels, sem limite comercial de quantidade de objetos;
 - impedir path traversal em upload, download, ZIP, limpeza e restore.
 
 ### 9.3 Autorização
@@ -420,7 +509,7 @@ Transições automáticas devem reagir a eventos do WooCommerce de forma idempot
 **Gate verificável**
 
 - [x] licença e avisos de terceiros documentados;
-- [x] especificação de produção possui exemplos reais para bandana, laço e adesivo;
+- [x] especificação de produção possui exemplos de configuração para bandana e adesivo; calibração física comercial permanece pendente;
 - [x] storage privado escolhido para desenvolvimento, teste e produção;
 - [x] nenhuma credencial ou dado pessoal foi adicionado ao repositório.
 
@@ -449,7 +538,7 @@ Transições automáticas devem reagir a eventos do WooCommerce de forma idempot
 **Status:** [x] Concluída
 
 - adicionar aba **Personalização** aos dados do produto;
-- cadastrar habilitação, instrução, mockup, máscara, área física, DPI, fontes, cores e limites;
+- cadastrar habilitação, instrução, mockup, máscara, área física, DPI, sangria e margem; fontes locais e cor livre pertencem ao editor;
 - usar seletores da Biblioteca de mídia e alt administrável;
 - criar bloco dinâmico `petshop/personalizable-products`;
 - migrar apenas o placeholder gerenciado da página `/personalize/`;
@@ -465,10 +554,10 @@ Transições automáticas devem reagir a eventos do WooCommerce de forma idempot
 
 ### Sessão 03 — Editor visual dedicado (JS-first) e artefatos
 
-**Status:** [ ] Pendente (reabre o aceite de editor; modal atual não conta)
+**Status:** [x] Implementada e validada tecnicamente em 2026-11-10; aceite visual comercial pendente, registrado no relatório v2.
 
 - publicar rota/página dedicada de editor por produto habilitado;
-- redesenhar UX full-page (referência de capacidade: Crie Camisetas Online), sem cor na URL;
+- redesenhar UX full-page (referência de capacidade e interação: Zakeke), sem cor na URL;
 - concentrar composição no JavaScript (Fabric local): textos/imagens **sem limite de quantidade**, tipografia/cores livres, painel de camadas, transformações, histórico, zoom/pan;
 - tela de confirmação com preview + ações carrinho / voltar ao editor;
 - finalize envia JSON + preview/produção ao PHP; servidor revalida e persiste;
@@ -478,15 +567,15 @@ Transições automáticas devem reagir a eventos do WooCommerce de forma idempot
 
 **Gate verificável**
 
-- [ ] editor abre em rota dedicada para bandana e adesivo;
-- [ ] composição livre no canvas (vários textos/imagens, cores/fontes livres, painel de camadas);
-- [ ] confirmação com preview permite ir ao carrinho ou voltar ao editor;
+- [x] editor abre em rota dedicada para bandana e adesivo — browser v2;
+- [x] composição livre no canvas (vários textos/imagens, cores/fontes locais, painel de camadas) — browser v2 e acessibilidade;
+- [x] confirmação com preview permite ir ao carrinho ou voltar ao editor — browser v2;
 - [ ] conteúdo não ultrapassa a máscara no arquivo de produção;
-- [ ] PNG possui exatamente as dimensões calculadas para o produto;
-- [ ] imagem insuficiente gera aviso antes da confirmação;
-- [ ] falha de upload/render impede personalização incompleta;
-- [ ] nenhuma requisição do editor depende de CDN ou SaaS;
-- [ ] mobile e desktop usam a mesma página dedicada.
+- [x] PNG possui exatamente as dimensões calculadas para o produto — browser v2 e contrato PHP;
+- [x] imagem insuficiente gera aviso antes da confirmação — browser v2;
+- [x] falha de upload/finalize impede personalização incompleta — browser v2 e contrato PHP;
+- [x] ferramentas, fontes e Fabric do editor usam arquivos locais; telemetria do gateway existente é classificada separadamente no browser;
+- [x] mobile e desktop usam a mesma página dedicada — matriz browser v2.
 
 ### Sessão 04 — Carrinho, Store API, Checkout Block e pedido HPOS
 
@@ -569,7 +658,7 @@ Transições automáticas devem reagir a eventos do WooCommerce de forma idempot
 
 ### Sessão 08 — Testes, documentação e aceite operacional
 
-**Status:** [~] Parcial (gates PHP/browser/doctor/smoke; falta compra Blocks ponta a ponta dos 3 SKUs no navegador)
+**Status:** [~] Parcial (gates PHP/browser/doctor/smoke e compras locais Blocks de bandana e adesivo passaram em 2026-11-10; gates comerciais/globais continuam pendentes).
 
 - adicionar testes PHPUnit/integração para domínio, storage, uploads, Store API e HPOS;
 - adicionar Playwright para PDP, editor mobile, carrinho, checkout e admin;
@@ -581,7 +670,6 @@ Transições automáticas devem reagir a eventos do WooCommerce de forma idempot
 **Gate verificável**
 
 - [ ] cenário bandana aprovado com máscara e texto;
-- [ ] cenário laço/lacinho aprovado com área irregular;
 - [ ] cenário adesivo aprovado com imagem e PNG final;
 - [ ] testes PHP, Store API e navegador passam no Compose;
 - [ ] operador sem conhecimento técnico conclui revisão e download pelo WP Admin;
@@ -625,7 +713,7 @@ docker compose --profile tools run --rm node node scripts/validate-012-personali
 - [ ] Snapshot antigo permanece íntegro após alterações no produto.
 - [ ] Uploads, JSON, imagens e ZIPs têm limites e validação defensiva.
 - [ ] Retenção, privacidade, backup e restore estão documentados e testados.
-- [ ] Testes de bandana, laço/lacinho e adesivo passam em desktop e mobile.
+- [ ] Testes de bandana e adesivo passam em desktop e mobile.
 - [ ] Não há erros fatais, warnings WooCommerce ou regressão no catálogo convencional.
 - [ ] `Plans/STATUS.md` e documentação operacional estão atualizados.
 
@@ -640,7 +728,7 @@ docker compose --profile tools run --rm node node scripts/validate-012-personali
 | Alteração do produto corromper pedido antigo | Snapshot imutável, hashes e arquivos ligados ao item do pedido. |
 | Fila divergir do estado do WooCommerce | Máquina de estados idempotente, histórico e reconciliação WP-CLI. |
 | Storage e banco restaurados em momentos diferentes | Hashes, comando `doctor`, runbook de backup/restore e reconciliação sem exclusão automática. |
-| Feature crescer até um sistema gráfico genérico | Limitar MVP a uma superfície, texto, uma imagem, máscara e PNG. Novas capacidades exigem outro plano. |
+| Feature crescer até um sistema gráfico genérico | Manter uma superfície, ferramentas essenciais de texto/imagem, máscara e PNG. Capacidades fora do contrato exigem alinhamento neste Plano 012. |
 | Código ser chamado open source sem licença válida | Gate jurídico na Sessão 00; atualizar licença antes da divulgação/distribuição. |
 
 ## 15. Critério de conclusão
@@ -648,3 +736,35 @@ docker compose --profile tools run --rm node node scripts/validate-012-personali
 O Plano 012 só poderá ser marcado como concluído quando um comprador conseguir personalizar e comprar uma **bandana** e um **adesivo** pelo **editor dedicado full-page** e pelo fluxo real de Cart/Checkout Blocks; quando cada arte chegar intacta ao pedido HPOS e à fila **WooCommerce → Personalizações**; e quando a equipe conseguir revisar e baixar os arquivos privados de produção sem acessar o servidor ou modificar código.
 
 A fundação técnica já existente (schema, storage, fila, Store API) **não** substitui o aceite do editor. Também será obrigatório demonstrar que conteúdo e imagens da loja permanecem administráveis, que pedidos antigos não mudam após reprovisionamento e que nenhum arquivo privado pode ser obtido por URL direta ou por usuário sem autorização.
+
+## 16. Superfície de impressão — corte, sangria e margem
+
+Fatia aceita em 2026-11-09 e preservada no editor dedicado v2. Seu aceite é independente do modal histórico.
+
+Alcance: todo produto simples com personalização habilitada. Uma superfície. A forma é a máscara PNG; sem máscara, a linha de corte é o retângulo da largura × altura.
+
+Premissas:
+
+- Largura e altura são a medida acabada. A sangria soma milímetros para fora, nos dois eixos.
+- O PNG de produção mede `(largura + 2 × sangria) ÷ 25,4 × DPI`, com um único arredondamento. Exemplo fechado: bandana 280 × 280 mm, 150 DPI, sangria 3 mm → 1689 × 1689 px. Sem sangria, o arquivo permanece 1654 × 1654 px.
+- Sangria acima de 25 mm ou margem que não deixa área interna tornam o produto indisponível para personalizar, com aviso na aba.
+- Sangria 0 e margem 0 reproduzem o arquivo atual.
+- A margem gera aviso no editor quando o texto sai dela. A confirmação segue. Guias não entram na prévia nem no PNG.
+- Com máscara, a prévia recorta a arte no contorno; o PNG conserva a arte na faixa de sangria ao redor desse contorno. Sem máscara, a prévia recorta no retângulo acabado e o PNG inclui a faixa retangular de sangria.
+- O snapshot do rascunho grava sangria, margem e os pixels de corte e de produção.
+
+Critérios:
+
+- Quando o lojista salva sangria e margem na aba **Personalização**, o sistema mostra o tamanho do PNG com a sangria e mantém esses valores depois de recarregar o produto.
+- Quando sangria e margem estão em 0, o sistema gera o PNG na medida acabada, como antes desta fatia.
+- Quando a sangria passa de 25 mm ou a margem consome a peça, o sistema não oferece **Personalizar produto** e mostra o motivo na aba.
+- Quando o comprador confirma a arte, o sistema grava o PNG na dimensão de produção e o snapshot com sangria, margem, corte e pixels.
+- Enquanto o texto fica fora da margem de segurança, o sistema avisa no editor e ainda permite confirmar.
+- O sistema sempre deixa linha de corte, sangria e margem de fora da prévia e do PNG.
+
+Fora desta fatia: página dedicada do editor, dilatação vetorial certificada pela gráfica, frente e verso, e bloqueio da confirmação por causa da margem.
+
+- [ ] Campos de sangria e margem na aba, com tamanho do arquivo recalculado.
+- [x] `ProductionSpecification` cobre o exemplo 1689 px, o corte 1654 px e as entradas inválidas.
+- [ ] Finalize recusa PNG fora da dimensão de produção.
+- [ ] Editor desenha as guias, avisa a margem e exporta prévia recortada e PNG com sangria.

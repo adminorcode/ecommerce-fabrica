@@ -95,10 +95,14 @@ final class Privacy
                 continue;
             }
 
-            $original = PersonalizationRepository::file((int) $personalization->id, PersonalizationRepository::FILE_ORIGINAL);
-            if ($original !== null) {
+            foreach (PersonalizationRepository::files((int) $personalization->id) as $original) {
+                if ($original['file_type'] !== PersonalizationRepository::FILE_ORIGINAL) {
+                    continue;
+                }
                 try {
                     PrivateStorage::delete((string) $original['relative_path']);
+                    global $wpdb;
+                    $wpdb->update(PersonalizationRepository::filesTable(), ['deleted_at' => gmdate('Y-m-d H:i:s')], ['id' => (int) $original['id']]);
                     $removed = true;
                 } catch (\Throwable $error) {
                     error_log('Petshop personalization erase falhou: ' . $error->getMessage());

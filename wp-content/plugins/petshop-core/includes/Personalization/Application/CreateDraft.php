@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Petshop\Core\Personalization\Application;
 
 use Petshop\Core\Personalization\Domain\Personalization;
+use Petshop\Core\Personalization\Domain\DesignDocument;
 use Petshop\Core\Personalization\Domain\ProductionSpecification;
 use Petshop\Core\Personalization\Infrastructure\ImageProcessor;
 use Petshop\Core\Personalization\Infrastructure\PersonalizationRepository;
@@ -33,6 +34,7 @@ final class CreateDraft
      *   design: array<string, mixed>,
      *   preview_png: string,
      *   production_png: string,
+     *   uploads?: array<string, string>,
      *   upload_token?: string
      * } $input
      */
@@ -40,7 +42,7 @@ final class CreateDraft
     {
         $productId = (int) ($input['product_id'] ?? 0);
         $product = wc_get_product($productId);
-        if (!$product instanceof \WC_Product || $product->get_status() !== 'publish' || !$product->is_purchasable()) {
+        if (!$product instanceof \WC_Product || !ProductSettings::isEnabledFor($productId)) {
             throw new \RuntimeException(__('Produto indisponível para personalização.', 'petshop-core'));
         }
 
@@ -54,7 +56,7 @@ final class CreateDraft
 
         $design = self::sanitizeDesign(is_array($input['design'] ?? null) ? $input['design'] : [], $settings);
         $designJson = wp_json_encode($design, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
-        if (!is_string($designJson) || strlen($designJson) > self::MAX_DESIGN_BYTES) {
+        if (!is_string($designJson) || strlen($designJson) > RetentionPolicy::maxDesignBytes()) {
             throw new \RuntimeException(__('Arte muito complexa para ser salva.', 'petshop-core'));
         }
 
@@ -66,21 +68,40 @@ final class CreateDraft
         $preview = ImageProcessor::sanitizePng(ImageProcessor::decodePngDataUrl((string) ($input['preview_png'] ?? '')));
         $production = ImageProcessor::sanitizePng(
             ImageProcessor::decodePngDataUrl((string) ($input['production_png'] ?? '')),
-            $specification->widthPx(),
-            $specification->heightPx()
+            $specification->productionWidthPx(),
+            $specification->productionHeightPx()
         );
 
-        $upload = null;
-        $uploadToken = isset($input['upload_token']) ? (string) $input['upload_token'] : '';
-        if ($uploadToken !== '') {
-            $upload = UploadVault::claim($uploadToken, $productId);
-            if ($upload === null) {
-                throw new \RuntimeException(__('A imagem enviada expirou. Envie novamente.', 'petshop-core'));
+        $uploads = [];
+        $tokens = ($design['schema'] ?? 1) === 2 ? ($input['uploads'] ?? []) : [];
+        if (($design['schema'] ?? 1) === 1 && !empty($input['upload_token'])) {
+            $tokens[''] = (string) $input['upload_token'];
+        }
+        $requiredAssets = [];
+        foreach ($design['objects'] as $object) {
+            if (($object['type'] ?? '') === 'image' && ($design['schema'] ?? 1) === 2) {
+                $requiredAssets[(string) $object['assetId']] = true;
             }
         }
-
-        if (!$settings->allowImage && $upload !== null) {
-            throw new \RuntimeException(__('Este produto não aceita imagem enviada pelo cliente.', 'petshop-core'));
+        if (($design['schema'] ?? 1) === 2 && (array_diff_key($requiredAssets, $tokens) !== [] || array_diff_key($tokens, $requiredAssets) !== [])) {
+            throw new \RuntimeException(__('Referências de imagem incompletas.', 'petshop-core'));
+        }
+        $totalBytes = 0;
+        foreach ($tokens as $assetId => $token) {
+            $upload = UploadVault::peek((string) $token, $productId);
+            if ($upload === null || !$settings->allowImage) {
+                throw new \RuntimeException(__('A imagem enviada expirou ou não pertence a esta sessão.', 'petshop-core'));
+            }
+            $totalBytes += $upload['bytes'];
+            if ($totalBytes > RetentionPolicy::maxAssetsBytes()) {
+                throw new \RuntimeException(__('As imagens excedem o limite técnico da arte.', 'petshop-core'));
+            }
+            // Verify the actual private file before creating any persistent draft.
+            $binary = PrivateStorage::readBinary($upload['relative_path']);
+            if (!hash_equals($upload['hash'], hash('sha256', $binary))) {
+                throw new \RuntimeException(__('Imagem privada inconsistente.', 'petshop-core'));
+            }
+            $uploads[(string) $assetId] = $upload;
         }
 
         $userId = get_current_user_id();
@@ -91,12 +112,12 @@ final class CreateDraft
             'cart_hash' => SessionIdentity::hash(),
             'design_json' => $designJson,
             'config_snapshot' => $snapshotJson,
-            'text_summary' => self::summarize($design, $upload !== null),
+            'text_summary' => self::summarize($design, $uploads !== []),
             'expires_at' => RetentionPolicy::draftExpiresAt(),
         ]);
 
         try {
-            self::storeArtifacts($personalization, $preview, $production, $upload, $specification->dpi);
+            self::storeArtifacts($personalization, $preview, $production, $uploads, $specification->dpi);
         } catch (\Throwable $error) {
             PersonalizationRepository::purge($personalization);
             throw $error;
@@ -108,13 +129,13 @@ final class CreateDraft
     /**
      * @param array{binary: string, width: int, height: int, hash: string, bytes: int} $preview
      * @param array{binary: string, width: int, height: int, hash: string, bytes: int} $production
-     * @param array{relative_path: string, mime: string, extension: string, width: int, height: int, hash: string, bytes: int}|null $upload
+     * @param array<string, array{relative_path: string, mime: string, extension: string, width: int, height: int, hash: string, bytes: int}> $uploads
      */
     private static function storeArtifacts(
         Personalization $personalization,
         array $preview,
         array $production,
-        ?array $upload,
+        array $uploads,
         int $dpi
     ): void {
         $previewPath = PrivateStorage::writeBinary(
@@ -147,27 +168,20 @@ final class CreateDraft
             'content_hash' => $production['hash'],
         ]);
 
-        if ($upload === null) {
-            return;
+        foreach ($uploads as $assetId => $upload) {
+            $binary = PrivateStorage::readBinary($upload['relative_path']);
+            $originalPath = PrivateStorage::writeBinary(
+                PrivateStorage::opaqueRelativePath($personalization->publicId, PersonalizationRepository::FILE_ORIGINAL, $upload['extension']),
+                $binary
+            );
+            PersonalizationRepository::putFile($personalization->id ?? 0, PersonalizationRepository::FILE_ORIGINAL, [
+                'relative_path' => $originalPath,
+                'mime_type' => $upload['mime'], 'extension' => $upload['extension'],
+                'byte_size' => $upload['bytes'], 'width_px' => $upload['width'],
+                'height_px' => $upload['height'], 'dpi_target' => null,
+                'content_hash' => $upload['hash'],
+            ], (string) $assetId);
         }
-
-        $binary = PrivateStorage::readBinary($upload['relative_path']);
-        $originalPath = PrivateStorage::writeBinary(
-            PrivateStorage::opaqueRelativePath($personalization->publicId, PersonalizationRepository::FILE_ORIGINAL, $upload['extension']),
-            $binary
-        );
-        PersonalizationRepository::putFile($personalization->id ?? 0, PersonalizationRepository::FILE_ORIGINAL, [
-            'relative_path' => $originalPath,
-            'mime_type' => $upload['mime'],
-            'extension' => $upload['extension'],
-            'byte_size' => $upload['bytes'],
-            'width_px' => $upload['width'],
-            'height_px' => $upload['height'],
-            'dpi_target' => null,
-            'content_hash' => $upload['hash'],
-        ]);
-
-        PrivateStorage::delete($upload['relative_path']);
     }
 
     /**
@@ -179,6 +193,9 @@ final class CreateDraft
      */
     public static function sanitizeDesign(array $design, ProductSettings $settings): array
     {
+        if (($design['schema'] ?? 1) === 2) {
+            return DesignDocument::validate($design, $settings->allowText, $settings->allowImage);
+        }
         $rawObjects = isset($design['objects']) && is_array($design['objects']) ? $design['objects'] : [];
         $objects = [];
         $textBoxes = 0;
@@ -234,7 +251,7 @@ final class CreateDraft
             throw new \RuntimeException(__('Adicione texto ou imagem antes de confirmar a arte.', 'petshop-core'));
         }
 
-        return ['schema' => Personalization::DESIGN_SCHEMA_VERSION, 'objects' => $objects];
+        return ['schema' => 1, 'objects' => $objects];
     }
 
     /**

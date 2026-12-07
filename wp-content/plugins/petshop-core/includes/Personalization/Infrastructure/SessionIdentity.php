@@ -24,12 +24,34 @@ final class SessionIdentity
             return null;
         }
 
+        self::persistGuestCookie($wc->session);
+
         $customerId = (string) $wc->session->get_customer_id();
         if ($customerId === '') {
             return null;
         }
 
         return hash_hmac('sha256', $customerId, wp_salt('auth'));
+    }
+
+    /**
+     * A product page does not write the WooCommerce session cookie. Each
+     * admin-ajax call would otherwise mint a new guest id, so the upload token
+     * and the later confirm request would not match.
+     */
+    private static function persistGuestCookie(object $session): void
+    {
+        if (is_user_logged_in() || headers_sent()) {
+            return;
+        }
+        if (!method_exists($session, 'has_session') || !method_exists($session, 'set_customer_session_cookie')) {
+            return;
+        }
+        if ($session->has_session()) {
+            return;
+        }
+
+        $session->set_customer_session_cookie(true);
     }
 
     public static function matchesCurrentSession(?string $cartHash): bool

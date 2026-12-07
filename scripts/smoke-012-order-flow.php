@@ -76,7 +76,11 @@ if (!$order instanceof WC_Order) {
     WP_CLI::error('Falha ao criar pedido HPOS de smoke.');
 }
 
-$itemId = $order->add_product(wc_get_product($productId), 1);
+$pack = \Petshop\Core\Personalization\WooCommerce\PackCatalog::packs(wc_get_product($productId))[0] ?? null;
+if ($pack === null) {
+    WP_CLI::error('PLAN012-BANDANA sem pacote disponível.');
+}
+$itemId = $order->add_product(wc_get_product($pack['id']), 2);
 $item = $order->get_item($itemId);
 if (!$item instanceof WC_Order_Item_Product) {
     WP_CLI::error('Item de pedido inválido.');
@@ -86,6 +90,7 @@ $item->update_meta_data(SnapshotOrderItem::META_PUBLIC_ID, $draft->publicId);
 $item->update_meta_data(SnapshotOrderItem::META_SUMMARY, $draft->textSummary);
 $item->update_meta_data(SnapshotOrderItem::META_HASH, $draft->snapshotHash);
 $item->update_meta_data(SnapshotOrderItem::META_SCHEMA, (string) $draft->designSchemaVersion);
+$item->update_meta_data(SnapshotOrderItem::META_OBSERVATION, 'Smoke 012: 5 P e 5 M');
 $item->save();
 $order->set_status('processing');
 $order->save();
@@ -109,6 +114,10 @@ if (!$linked instanceof \Petshop\Core\Personalization\Domain\Personalization) {
     }
     if (!$linked || $linked->status !== PersonalizationStatus::Review) {
         $failures[] = 'Estado pós-pagamento não chegou em review (atual: ' . ($linked?->status->value ?? 'null') . ').';
+    }
+    $details = SnapshotOrderItem::purchaseDetails($linked);
+    if ($details === null || $details['quantity'] !== 2 || $details['pack'] !== $pack['label'] || $details['observation'] !== 'Smoke 012: 5 P e 5 M') {
+        $failures[] = 'Pacote, quantidade ou observação não chegaram ao pedido: ' . wp_json_encode($details);
     }
     $preview = PersonalizationRepository::file((int) $linked->id, 'preview');
     $production = PersonalizationRepository::file((int) $linked->id, 'production');
