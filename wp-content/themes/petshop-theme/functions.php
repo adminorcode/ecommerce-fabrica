@@ -300,6 +300,28 @@ add_action(
                 'recipient' => __('Destinatário', 'petshop-theme'),
                 'address' => __('Endereço', 'petshop-theme'),
             ]) . ';', 'before');
+
+            // Rótulo e texto de exemplo do bloco nativo de observações (Personalizar → Conteúdo da loja).
+            $notesDefault = static fn (string $id): string => class_exists(\Petshop\Core\Settings\DefaultSettings::class)
+                ? (string) \Petshop\Core\Settings\DefaultSettings::get($id)
+                : '';
+            $notesStrings = array_filter([
+                'Add a note to your order' => trim((string) get_theme_mod(
+                    'petshop_checkout_notes_label',
+                    $notesDefault('petshop_checkout_notes_label')
+                )),
+                'Notes about your order, e.g. special notes for delivery.' => trim((string) get_theme_mod(
+                    'petshop_checkout_notes_placeholder',
+                    $notesDefault('petshop_checkout_notes_placeholder')
+                )),
+            ]);
+            if ($notesStrings !== []) {
+                wp_enqueue_script('wp-hooks');
+                wp_add_inline_script('wp-hooks', sprintf(
+                    '(function(map){wp.hooks.addFilter("i18n.gettext_woocommerce","petshop/checkout-notes",function(t,text){return Object.prototype.hasOwnProperty.call(map,text)?map[text]:t;});})(%s);',
+                    wp_json_encode($notesStrings)
+                ));
+            }
         }
     }
 );

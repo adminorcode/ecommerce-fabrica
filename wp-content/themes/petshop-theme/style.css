@@ -3,7 +3,7 @@ Theme Name: Petshop Theme
 Theme URI: https://example.invalid
 Description: Child theme do Blocksy para o e-commerce do petshop.
 Author: Petshop
-Version: 0.6.48
+Version: 0.6.49
 Template: blocksy
 Requires at least: 7.0
 Requires PHP: 8.3
@@ -858,6 +858,66 @@ a:hover { color: var(--color-brand-orange-dark); }
 
 .wc-block-checkout .wc-block-components-notice-banner.is-error {
   border-left-color: var(--color-error);
+}
+
+/* Observações do pedido: cartão limpo com checkbox e campo na identidade Auteliê. */
+.wc-block-checkout .wc-block-components-checkout-step.wc-block-checkout__order-notes {
+  padding: var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
+.wc-block-checkout .wc-block-checkout__order-notes .wc-block-components-checkout-step__content {
+  padding: 0;
+}
+
+.wc-block-checkout .wc-block-checkout__add-note .wc-block-components-checkbox {
+  margin: 0;
+}
+
+.wc-block-checkout .wc-block-checkout__add-note .wc-block-components-checkbox__label {
+  color: var(--color-ink);
+  font-weight: 700;
+}
+
+.wc-block-checkout .wc-block-checkout__add-note .wc-block-components-checkbox__input[type="checkbox"] {
+  border-color: var(--color-brand-teal-dark);
+  border-radius: .3rem;
+}
+
+.wc-block-checkout .wc-block-checkout__add-note .wc-block-components-checkbox__input[type="checkbox"]:checked {
+  border-color: var(--color-brand-teal-dark);
+  background: var(--color-surface);
+}
+
+.wc-block-checkout .wc-block-checkout__add-note .wc-block-components-checkbox__mark {
+  fill: var(--color-brand-teal-dark);
+}
+
+.wc-block-checkout .wc-block-checkout__add-note textarea.wc-block-components-textarea {
+  --theme-form-field-border-radius: var(--radius-sm);
+  min-height: 8rem;
+  margin-top: var(--space-3);
+  padding: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  color: var(--color-ink);
+  font-family: var(--font-family-base);
+  font-size: 1rem;
+  line-height: 1.5;
+  resize: vertical;
+}
+
+.wc-block-checkout .wc-block-checkout__add-note textarea.wc-block-components-textarea::placeholder {
+  color: var(--color-muted);
+  opacity: 1;
+}
+
+.wc-block-checkout .wc-block-checkout__add-note textarea.wc-block-components-textarea:focus {
+  border-color: var(--color-brand-teal-dark);
+  outline: 2px solid var(--color-focus);
+  outline-offset: 1px;
 }
 
 .wc-block-cart .wc-block-components-quantity-selector,

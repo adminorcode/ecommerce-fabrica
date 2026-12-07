@@ -55,6 +55,18 @@ final class DefaultSettings
                 'type' => 'text',
                 'sanitize' => 'sanitize_text_field',
             ],
+            'petshop_checkout_notes_label' => [
+                'label' => __('Rótulo das observações no checkout', 'petshop-core'),
+                'default' => 'Adicionar observações ao pedido (opcional)',
+                'type' => 'text',
+                'sanitize' => 'sanitize_text_field',
+            ],
+            'petshop_checkout_notes_placeholder' => [
+                'label' => __('Texto de exemplo das observações no checkout', 'petshop-core'),
+                'default' => 'Informe detalhes importantes sobre seu pedido ou orientações para a entrega.',
+                'type' => 'text',
+                'sanitize' => 'sanitize_text_field',
+            ],
             'petshop_account_label' => [
                 'label' => __('Rótulo da conta no cabeçalho', 'petshop-core'),
                 'default' => 'Minha conta',

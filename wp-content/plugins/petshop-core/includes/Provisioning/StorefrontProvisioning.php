@@ -135,6 +135,11 @@ trait StorefrontProvisioning
         if (get_theme_mod('petshop_checkout_assurance_text', null) === null) {
             set_theme_mod('petshop_checkout_assurance_text', \Petshop\Core\Settings\DefaultSettings::get('petshop_checkout_assurance_text'));
         }
+        foreach (['petshop_checkout_notes_label', 'petshop_checkout_notes_placeholder'] as $notesSetting) {
+            if (get_theme_mod($notesSetting, null) === null) {
+                set_theme_mod($notesSetting, \Petshop\Core\Settings\DefaultSettings::get($notesSetting));
+            }
+        }
         if (get_theme_mod('petshop_account_label', null) === null) {
             set_theme_mod('petshop_account_label', \Petshop\Core\Settings\DefaultSettings::get('petshop_account_label'));
         }
