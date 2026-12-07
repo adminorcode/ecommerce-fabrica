@@ -34,6 +34,14 @@ $png = static function (GdImage $image): string {
     ob_start(); imagepng($image); $binary = (string) ob_get_clean(); imagedestroy($image); return $binary;
 };
 $results = [];
+// Launch covers bandana and sticker only: the lace and tag samples stay out of the editor.
+foreach (['PLAN012-LACO', 'PLAN012-READY'] as $sku) {
+    $id = wc_get_product_id_by_sku($sku);
+    if ($id > 0 && get_post_meta($id, ProductSettings::META_ENABLED, true) === 'yes') {
+        update_post_meta($id, ProductSettings::META_ENABLED, 'no');
+        $results[$sku] = 'personalization-disabled';
+    }
+}
 $ensurePacks = require __DIR__ . '/lib/012-packs.php';
 foreach (['BANDANA' => [23, 103, 106], 'ADESIVO' => [70, 70, 70]] as $kind => $rgb) {
     $id = wc_get_product_id_by_sku('PLAN012-' . $kind);
