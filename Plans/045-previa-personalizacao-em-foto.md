@@ -4,7 +4,7 @@
 **Data:** 2026-12-07  
 **Branch sugerida:** `045-previa-personalizacao-em-foto`  
 **Dependências:** [012-personalizador-produtos-e-fila-producao.md](./012-personalizador-produtos-e-fila-producao.md) (editor v2, máscara, arte de produção e pacotes).  
-**Origem:** pedido do lojista em 2026-12-07, com uma foto de referência de um lulu usando uma bandana estampada.  
+**Origem:** pedido do lojista em 2026-12-07, com fotos de referência de pets usando bandanas estampadas (lulu, golden e shih-tzu). Decidido em 2026-12-07: a foto pode ter a peça estampada; o lojista envia o recorte da peça sem fundo e a arte do comprador cobre a peça inteira. A prévia em foto é um carrossel na etapa final "Revisar arte", com várias fotos por produto.  
 **ClickUp:** [1dfqjx6yb17](https://app.clickup.com/t/1dfqjx6yb17) — Open
 
 ## Por quê
@@ -13,49 +13,52 @@ A prévia do editor mostra a arte num desenho plano, sem o produto em uso, e o c
 
 ## Alcance
 
-O editor `/personalize/editor/{id}/` e a revisão "Revisar arte" de todo produto personalizável que tenha uma foto de prévia cadastrada, mais o painel de personalização do produto no wp-admin.
+A etapa "Revisar arte" do editor `/personalize/editor/{id}/` de todo produto personalizável com fotos de prévia cadastradas, mais o painel de personalização do produto no wp-admin.
 
 ## Fora de escopo
 
 - **Deformação que acompanha dobras ou curvatura do tecido.** A deformação é afim, por 3 pontos. Malha ou mapa de deslocamento ficam para depois do aceite deste plano.
-- **Pelo, queixo ou objetos sobre a peça.** A arte é recortada só pela máscara do produto deformada, sem máscara de oclusão própria da foto.
+- **Pelo, queixo ou objetos sobre a peça.** Nas referências, a bandana fica por cima do pelo. Não há camada de oclusão sobre a arte.
+- **Recorte automático da peça.** O lojista gera o PNG sem fundo fora do WordPress e envia pela Biblioteca de mídia.
+- **Luz e sombra da foto sobre a arte.** A peça da foto é estampada, e multiplicar traria a estampa antiga para a prévia. A arte aparece opaca dentro do recorte.
 - **Miniaturas do carrinho, do pedido, do e-mail e da fila de produção.** Continuam usando a prévia plana atual, que é a prova do que será impresso.
 - **Arquivo de produção.** Formato, tamanho, DPI e conteúdo não mudam.
-- **Mais de uma foto por produto e troca de foto pelo comprador.** É uma foto por produto.
-- **Remover a estampa de uma foto já impressa.** O lojista envia uma foto com a peça lisa e clara.
+- **Prévia em foto durante a edição.** O palco do editor continua plano; a foto aparece só no carrossel da revisão.
+- **Mais de 6 fotos por produto.** O painel aceita até 6.
 
 ## Premissas
 
 - **Correspondência dos pontos:** pontos de ancoragem da arte e da foto.
   - **Padrão:** os 3 pontos marcados na foto correspondem ao canto superior esquerdo, ao canto superior direito e ao centro da borda inferior da área de corte da arte.
   - **Motivo:** esses pontos descrevem a bandana triangular e o quadrado que envolve o adesivo redondo, sem configuração por formato.
-- **Luz e sombra:** realismo sem um arquivo extra.
-  - **Padrão:** a própria foto é aplicada sobre a arte em modo multiplicar, dentro da área da máscara.
-  - **Motivo:** a peça lisa e clara da foto mantém luz e dobras visíveis.
+- **Arte maior que o recorte:** como cobrir toda a peça.
+  - **Padrão:** a arte deformada é recortada pelo PNG da peça. A área que a arte não alcança dentro do recorte é preenchida com a cor de fundo da arte, ou branco quando a arte não tem fundo.
+  - **Motivo:** nenhum pedaço da estampa antiga aparece na prévia.
 
 ## Critérios de aceite
 
-1. **Cadastro da foto.** Quando o lojista escolhe uma imagem da Biblioteca de mídia no campo "Foto de prévia" do painel de personalização do produto, o painel mostra a foto e pede 3 cliques: ponta superior esquerda, ponta superior direita e ponta inferior.
-2. **Ajuste e gravação dos pontos.** Enquanto a foto está no painel, os 3 pontos ficam visíveis, com número, e podem ser arrastados. Ao salvar o produto, as posições são gravadas em percentuais da foto, com 2 casas decimais.
-3. **Cadastro incompleto.** Se o produto for salvo com a foto e menos de 3 pontos, ou com pontos alinhados numa reta, o wp-admin mostra o aviso "Marque os 3 pontos da peça na foto" e o editor não oferece a prévia em foto para esse produto.
-4. **Botão de prévia.** Quando o produto tem foto e 3 pontos válidos, o editor mostra o botão "Ver na foto". Ao clicar, o palco troca para a foto com a arte atual aplicada. "Voltar ao editor" retorna ao palco plano, com seleção e histórico intactos.
-5. **Montagem da prévia.** A arte deformada pelos 3 pontos aparece recortada pela máscara do produto, deformada da mesma forma, com a foto multiplicada por cima. Fora da máscara, a foto fica inalterada.
-6. **Atualização.** Enquanto a prévia em foto está aberta, cada nova alteração de texto ou imagem atualiza a composição em no máximo 300 ms.
-7. **Revisão.** A revisão "Revisar arte" mostra lado a lado a prévia plana e a prévia em foto quando o produto tem foto válida, e só a prévia plana quando não tem.
-8. **Produto sem foto.** Sem foto de prévia, o editor e a revisão funcionam como hoje, sem botão nem espaço vazio.
-9. **Arte de produção inalterada.** O arquivo de produção, a prévia plana gravada no pedido e o hash do snapshot são idênticos com e sem foto de prévia, para o mesmo design.
-10. **Substituição e texto alternativo.** O lojista troca a foto e edita o texto alternativo na Biblioteca de mídia. A prévia usa esse texto alternativo e preserva os pontos em percentual.
-11. **Falha ao carregar a foto.** Se a foto não carrega (arquivo removido ou erro de rede), o botão "Ver na foto" some, o status anuncia "Prévia em foto indisponível" e o restante do editor continua funcionando.
-12. **Larguras de tela.** Em 390, 768, 1024 e 1440 px, a prévia em foto cabe no palco sem rolagem horizontal, e o botão é alcançável por teclado e tem nome acessível.
+1. **Cadastro das fotos.** O painel de personalização do produto tem a lista "Fotos de prévia", com até 6 itens. Cada item recebe da Biblioteca de mídia uma foto e um "Recorte da peça" (PNG com fundo transparente, do mesmo tamanho da foto). O painel mostra o recorte sobre a foto e pede 3 cliques: ponta superior esquerda, ponta superior direita e ponta inferior.
+2. **Pontos e ordem.** Enquanto a foto está no painel, os 3 pontos ficam visíveis, com número, e podem ser arrastados. Os itens têm botões "Subir", "Descer" e "Remover". Ao salvar o produto, a ordem e os pontos são gravados, com os pontos em percentuais da foto e 2 casas decimais.
+3. **Cadastro incompleto.** Se um item for salvo com foto sem recorte, recorte sem foto, recorte que não seja PNG com transparência, recorte com tamanho diferente da foto, menos de 3 pontos ou pontos alinhados numa reta, o wp-admin mostra um aviso que nomeia o item e o problema (por exemplo "Foto 2: marque os 3 pontos da peça"). Esse item fica fora do carrossel, e os itens válidos continuam aparecendo.
+4. **Carrossel na revisão.** Quando o comprador clica em "Revisar arte" num produto com pelo menos 1 foto válida, a revisão mostra um carrossel. O primeiro slide é a prévia plana atual, e os seguintes são as fotos válidas, na ordem do painel, cada uma com a arte aplicada.
+5. **Montagem de cada foto.** A arte deformada pelos 3 pontos da foto aparece opaca dentro do recorte da peça e cobre toda a estampa original. Fora do recorte, a foto fica inalterada pixel a pixel.
+6. **Navegação.** O carrossel tem botões "Anterior" e "Próxima", indicadores com o número do slide, deslize por toque e setas do teclado quando focado. O slide ativo é anunciado como "Prévia N de T".
+7. **Tempo de montagem.** O primeiro slide aparece junto com a revisão, como hoje. Cada foto aparece em no máximo 1 s após a abertura da revisão e, enquanto monta, mostra um indicador de carregamento com o tamanho final reservado, sem deslocar o layout.
+8. **Produto sem foto.** Sem foto válida, a revisão mostra só a prévia plana, como hoje, sem carrossel, setas nem indicadores.
+9. **Arte de produção inalterada.** O arquivo de produção, a prévia plana gravada no pedido e o hash do snapshot são idênticos com e sem fotos de prévia, para o mesmo design.
+10. **Substituição e texto alternativo.** O lojista troca uma foto ou um recorte e edita o texto alternativo da foto na Biblioteca de mídia. O slide usa esse texto alternativo e preserva os pontos em percentual.
+11. **Falha ao carregar a foto.** Se uma foto ou um recorte não carregam (arquivo removido ou erro de rede), esse slide sai do carrossel, o status anuncia "Uma prévia em foto ficou indisponível" e os demais slides e a compra continuam funcionando.
+12. **Larguras de tela.** Em 390, 768, 1024 e 1440 px, o carrossel cabe na revisão sem rolagem horizontal da página, e os controles têm nome acessível e área de toque mínima de 44 × 44 px.
 
 ## Inventário editorial
 
 | Rota | Item | Onde edita |
 | --- | --- | --- |
-| Editor `/personalize/editor/{id}/` | Foto de prévia e seu texto alternativo | Produto > Personalização > Foto de prévia (Biblioteca de mídia) |
-| Editor | Pontos da peça na foto | Produto > Personalização, clicando na foto |
-| Editor | Botões "Ver na foto" e "Voltar ao editor" e status "Prévia em foto indisponível" | Texto funcional traduzível (`petshop-core`) |
-| wp-admin produto | Rótulos do campo, instruções dos 3 cliques e aviso de pontos | Texto funcional traduzível (`petshop-core`) |
+| Editor `/personalize/editor/{id}/`, revisão | Fotos de prévia (até 6) e seus textos alternativos | Produto > Personalização > Fotos de prévia (Biblioteca de mídia) |
+| Editor, revisão | Recorte da peça de cada foto (PNG sem fundo) | Produto > Personalização > Fotos de prévia > Recorte da peça (Biblioteca de mídia) |
+| Editor, revisão | Pontos da peça e ordem das fotos | Produto > Personalização > Fotos de prévia, clicando na foto e com Subir/Descer |
+| Editor, revisão | Botões "Anterior" e "Próxima", rótulo "Prévia N de T" e status "Uma prévia em foto ficou indisponível" | Texto funcional traduzível (`petshop-core`) |
+| wp-admin produto | Rótulos dos campos, botões Subir/Descer/Remover, instruções dos 3 cliques e avisos de cadastro incompleto | Texto funcional traduzível (`petshop-core`) |
 
 Nenhum texto comercial ou caminho de imagem fica fixo em PHP, CSS ou JS.
 
@@ -63,21 +66,21 @@ Nenhum texto comercial ou caminho de imagem fica fixo em PHP, CSS ou JS.
 
 - **Baseline:** `node scripts/validate-012-personalizer-browser.mjs` e `validate-012-editor-contract.php` passam antes da mudança.
 - **Critérios 1, 2, 3 e 10:**
-  - novo teste PHP de `ProductSettings` (foto, pontos válidos, pontos ausentes e pontos alinhados);
-  - teste de navegador no wp-admin que marca, arrasta e salva os pontos, troca a foto e confere que os percentuais foram preservados.
+  - novo teste PHP de `ProductSettings` (foto e recorte válidos, recorte ausente, recorte sem transparência, tamanhos diferentes, pontos ausentes e pontos alinhados);
+  - teste de navegador no wp-admin que cadastra 2 fotos, marca, arrasta e salva os pontos, inverte a ordem, troca uma foto e confere que ordem e percentuais foram preservados.
 - **Critérios 4 a 8, 11 e 12:** novo `scripts/validate-045-photo-preview-browser.mjs`.
-  - Bandana de QA com foto procedural e adesivo de QA sem foto, este como amostra fora do exemplo principal.
-  - Verifica botão, composição (pixel da arte dentro da máscara e pixel inalterado fora dela), tempo de atualização, revisão lado a lado, foto removida e matriz 390/768/1024/1440.
+  - Bandana de QA com 2 fotos procedurais estampadas e seus recortes, sendo a segunda com recorte removido para o critério 11, e adesivo de QA sem foto, este como amostra fora do exemplo principal.
+  - Verifica ordem dos slides, composição (nenhum pixel da estampa original dentro do recorte e pixel inalterado fora dele), navegação por botão, toque e teclado, anúncio "Prévia N de T", tempo de montagem, foto removida e matriz 390/768/1024/1440.
 - **Critério 9:** o smoke de pedido compara o hash da arte de produção e da prévia plana do mesmo design com e sem foto cadastrada.
-- **Fechamento:** `node scripts/run-gates.mjs --changed --browser` e validação manual na homologação com a foto real enviada pelo lojista.
+- **Fechamento:** `node scripts/run-gates.mjs --changed --browser` e validação manual na homologação com uma das 3 fotos de referência e seu recorte.
 
 ## Contexto técnico
 
-- **Campos novos** em `ProductSettings`, com `META_PHOTO_ID` e `META_PHOTO_POINTS`. Os pontos são gravados como JSON `[[x,y],[x,y],[x,y]]` em percentual. O painel fica em `WooCommerce/ProductConfiguration.php`.
-- **Configuração do editor:** `EditorSurface.php` passa `photo {url, alt, width, height, points}` só quando o cadastro é válido.
-- **Composição em `editor-v2.js`,** num canvas separado do fabric:
-  1. exportar a arte plana atual;
+- **Campos novos** em `ProductSettings`, com `META_PREVIEW_PHOTOS`: JSON ordenado de até 6 itens `{photoId, cutoutId, points: [[x,y],[x,y],[x,y]]}`, com pontos em percentual. O painel fica em `WooCommerce/ProductConfiguration.php`.
+- **Configuração do editor:** `EditorSurface.php` passa `photos: [{url, cutoutUrl, alt, width, height, points}]` só com os itens válidos.
+- **Composição em `editor-v2.js`,** ao abrir a revisão, num canvas separado do fabric para cada foto:
+  1. reaproveitar a arte plana exportada para a revisão;
   2. aplicar `setTransform` afim a partir dos 3 pares de pontos;
-  3. recortar pela máscara deformada (`destination-in`);
-  4. desenhar a foto com `multiply` dentro da máscara.
+  3. preencher o fundo e recortar pelo PNG da peça (`destination-in`);
+  4. desenhar o resultado sobre a foto.
 - **Sem dados novos no pedido:** nada muda no snapshot, na fila, nos downloads e no `resumo.txt`.
