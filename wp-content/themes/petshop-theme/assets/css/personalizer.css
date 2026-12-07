@@ -101,6 +101,13 @@ body.petshop-editor-page { margin: 0; background: var(--color-surface-soft, #e6e
 .pe-purchase label { font-size: 12px; display: grid; gap: 4px; }
 .pe-purchase input { width: 74px; min-height: 44px; padding: 8px; border: 1px solid var(--pe-border); background: var(--color-surface, #fff); }
 .pe-purchase input[type='number'] { width: 74px; max-width: 74px; }
+.pe-purchase select { min-height: 44px; min-width: 190px; padding: 8px 32px 8px 10px; border: 1px solid var(--pe-border); background-color: var(--color-surface, #fff); font: inherit; font-size: 14px; }
+.pe-observation { display: grid; gap: 6px; margin: 16px 0; }
+.pe-observation label { font-weight: 700; }
+.pe-observation p { margin: 0; color: var(--pe-muted); font-size: 13px; }
+.pe-observation textarea { width: 100%; min-height: 88px; padding: 10px 12px; border: 1px solid var(--pe-border); border-radius: var(--radius-sm, 8px); font: inherit; resize: vertical; }
+.pe-observation textarea[aria-invalid='true'] { border-color: #b42318; }
+.pe-observation .pe-field-error { color: #b42318; font-weight: 600; }
 .pe .pe-primary { border-color: transparent; background: var(--color-brand-orange-dark, #9f3e0a); color: #fff; border-radius: var(--radius-pill, 999px); padding-inline: 28px; white-space: nowrap; }
 .pe .pe-primary:hover { background: #823308; }
 .pe .pe-outline { border-color: var(--pe-brand); color: var(--pe-brand); }
@@ -131,6 +138,9 @@ body.petshop-editor-page { margin: 0; background: var(--color-surface-soft, #e6e
     .pe-product-summary > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .pe-product-summary strong { font-size: 16px; }
     .pe-purchase { width: 100%; gap: 12px; }
+    .pe-purchase .pe-pack { flex: 1 1 100%; }
+    .pe-purchase select { width: 100%; min-width: 0; }
+    .pe-purchase { flex-wrap: wrap; }
     .pe-purchase .pe-primary { flex: 1; padding-inline: 16px; }
     .pe-feedback { padding-inline: 16px; }
     .pe-canvas-tools { justify-content: center; }

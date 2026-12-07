@@ -122,7 +122,8 @@ final class StorefrontProductCard
     {
         global $product;
 
-        if (!$product instanceof \WC_Product_Variable) {
+        // Personalizable packs are chosen inside the editor, not with card chips.
+        if (!$product instanceof \WC_Product_Variable || \Petshop\Core\Personalization\Infrastructure\ProductSettings::isEnabledFor($product->get_id())) {
             return;
         }
 

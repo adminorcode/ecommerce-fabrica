@@ -42,7 +42,7 @@ final class CreateDraft
     {
         $productId = (int) ($input['product_id'] ?? 0);
         $product = wc_get_product($productId);
-        if (!$product instanceof \WC_Product || !$product->is_type('simple') || $product->get_status() !== 'publish' || !$product->is_purchasable() || !$product->is_in_stock()) {
+        if (!$product instanceof \WC_Product || !ProductSettings::isEnabledFor($productId)) {
             throw new \RuntimeException(__('Produto indisponível para personalização.', 'petshop-core'));
         }
 

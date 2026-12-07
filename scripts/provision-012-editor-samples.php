@@ -34,9 +34,11 @@ $png = static function (GdImage $image): string {
     ob_start(); imagepng($image); $binary = (string) ob_get_clean(); imagedestroy($image); return $binary;
 };
 $results = [];
+$ensurePacks = require __DIR__ . '/lib/012-packs.php';
 foreach (['BANDANA' => [23, 103, 106], 'ADESIVO' => [70, 70, 70]] as $kind => $rgb) {
     $id = wc_get_product_id_by_sku('PLAN012-' . $kind);
     if ($id <= 0) { continue; }
+    $ensurePacks($id, ['10' => '50.00', '20' => '80.00'], true);
     $settings = ProductSettings::forProduct($id);
     $oldKey = '012-' . strtolower($kind) . '-mockup';
     $current = (string) get_post_meta($settings->mockupId, '_petshop_012_fixture', true);

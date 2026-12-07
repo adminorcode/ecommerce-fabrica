@@ -39,23 +39,25 @@ final class EditorSurface
         }
         $product = wc_get_product((int) $matches[1]);
         $settings = ProductSettings::forProduct((int) $matches[1]);
-        if (!$product instanceof \WC_Product || !$product->is_type('simple') || $product->get_status() !== 'publish' || !$product->is_purchasable() || !$product->is_in_stock() || !$settings->isUsable()) {
+        if (!$product instanceof \WC_Product_Variable || !ProductSettings::isEnabledFor($product->get_id())) {
             wp_die(esc_html__('Este produto não está disponível para personalização.', 'petshop-core'), esc_html__('Produto indisponível', 'petshop-core'), ['response' => 404]);
         }
         if (!WC()->session) {
             wc_load_cart();
         }
+        $packs = PackCatalog::packs($product);
         $session = SessionIdentity::hash();
         status_header(200);
         nocache_headers();
         header('X-Robots-Tag: noindex, nofollow');
         remove_action('wp_footer', 'petshop_render_institutional_footer', 5);
-        self::enqueueAssets($product, $settings, $session);
+        self::enqueueAssets($settings, $packs, $session);
         require plugin_dir_path(PETSHOP_CORE_FILE) . 'templates/personalizer.php';
         exit;
     }
 
-    private static function enqueueAssets(\WC_Product $product, ProductSettings $settings, ?string $session): void
+    /** @param list<array{id: int, label: string, price: float, min: int, max: int}> $packs */
+    private static function enqueueAssets(ProductSettings $settings, array $packs, ?string $session): void
     {
         $base = plugin_dir_path(PETSHOP_CORE_FILE);
         wp_enqueue_script('petshop-fabric', plugins_url('assets/personalizer/vendor/fabric.min.js', PETSHOP_CORE_FILE), [], '5.3.0', true);
@@ -69,8 +71,13 @@ final class EditorSurface
             'draftAction' => DraftController::ACTION,
             'cartAction' => EditorCartController::ACTION,
             'product' => $settings->toEditorPayload(),
-            // Review total follows the store's own price display and currency format.
-            'price' => (float) wc_get_price_to_display($product),
+            // Each pack is a variation; the total is the pack price × number of packs, in the store's format.
+            'packs' => $packs,
+            'observation' => [
+                'field' => CartIntegration::OBSERVATION_FIELD,
+                'min' => CartIntegration::OBSERVATION_MIN,
+                'max' => CartIntegration::OBSERVATION_MAX,
+            ],
             'currency' => [
                 'symbol' => html_entity_decode(get_woocommerce_currency_symbol(), ENT_QUOTES, 'UTF-8'),
                 'format' => html_entity_decode(get_woocommerce_price_format(), ENT_QUOTES, 'UTF-8'),
@@ -115,6 +122,11 @@ final class EditorSurface
             'reset' => __('Apagar a composição e começar novamente?', 'petshop-core'),
             'leave' => __('Há uma alteração ainda não salva neste navegador.', 'petshop-core'),
             'zoom' => __('Zoom', 'petshop-core'),
+            'packRequired' => __('Escolha um pacote.', 'petshop-core'),
+            /* translators: %d: minimum number of characters. */
+            'observationShort' => __('Informe os tamanhos e observações com pelo menos %d caracteres.', 'petshop-core'),
+            /* translators: %d: maximum number of characters. */
+            'observationLong' => __('Use no máximo %d caracteres em tamanhos e observações.', 'petshop-core'),
         ];
     }
 }

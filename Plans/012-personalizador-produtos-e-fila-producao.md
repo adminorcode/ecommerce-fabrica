@@ -15,9 +15,32 @@
 
 ## 0. Realinhamento de produto (obrigatório)
 
+### Pacotes e observação de tamanhos (2026-12-07)
+
+Decisão do lojista. Prevalece sobre qualquer menção a produto simples neste plano.
+
+- **Venda por pacote.** Todo produto personalizável é **variável**. Cada variação é um pacote "unidades × valor", por exemplo 10 unidades por R$ 50 e 20 unidades por R$ 80.
+- **Cadastro.** O pacote usa o atributo global **Pacote** (`pa_pacote`), com termos como "10 unidades". Preço, estoque e SKU são definidos em cada variação, no WooCommerce. Um produto simples com personalização habilitada não abre o editor, e a aba Personalização avisa o motivo.
+- **Escolha no editor.** O editor tem um seletor de pacote obrigatório. Ele lista as variações compráveis e em estoque com o nome do termo e o preço. A quantidade é o número de pacotes, e o total é o preço do pacote × a quantidade. A escolha do pacote não altera a arte e não exige nova revisão.
+- **Observação de tamanhos.** O campo **Tamanhos e observações** fica na revisão, é texto livre e obrigatório, com 3 a 500 caracteres. A orientação do campo é editada por produto na aba Personalização (**Orientação da observação**) e o provisionamento grava um valor inicial.
+- **Onde a observação aparece.** Ela é gravada no item do carrinho e no item do pedido. Aparece no carrinho, no checkout, na confirmação, em Minha conta, nos e-mails, no pedido do admin, na fila de produção e no pacote ZIP do pedido.
+- **Arte única.** A arte sai na medida cadastrada no produto, e a produção adapta pelos tamanhos anotados na observação.
+- **Vitrine e página do produto.** O card do produto personalizável mostra só "Personalizar", sem os chips de variação. A página do produto troca o formulário de variações pelo botão do editor.
+- **Validação no servidor.** O servidor confere se a variação pertence ao produto, se pode ser comprada e se tem estoque, e confere a observação. Qualquer outra forma de adicionar ao carrinho sem arte ou sem observação é recusada.
+- **Amostras e QA.** O provisionamento converte as amostras e as fixtures `PLAN012-*` e `QA012-*` em produtos variáveis com pacotes de 10 e 20 unidades. Produtos que já são variáveis são preservados.
+
+Inventário editorial deste item: os termos do atributo Pacote ficam em Produtos → Atributos; preço, estoque e SKU, na variação; a orientação da observação, na aba Personalização. O rótulo "Tamanhos e observações" é funcional e vem das traduções `petshop-core`.
+
+Critérios de aceite:
+
+- Compra de 2 pacotes de 10 unidades com observação, como convidado e como cliente, em 390 e 1440 px.
+- Observação visível no item do carrinho, no pedido, em Minha conta, no admin, na fila e no ZIP.
+- Finalizar sem observação e usar uma variação de outro produto são recusados.
+- Produto simples habilitado fica fora do editor e mostra o aviso no admin.
+
 ### Contrato vigente — Zakeke 2D (2026-11-10)
 
-Alcance: editor dedicado de todo produto simples habilitado; lançamento e aceite comercial em bandana e adesivo. Este contrato prevalece sobre referências históricas a laço, imagem única, paleta restrita ou modal neste documento.
+Alcance: editor dedicado de todo produto variável habilitado, vendido por pacotes (ver §0 Pacotes); lançamento e aceite comercial em bandana e adesivo. Este contrato prevalece sobre referências históricas a laço, imagem única, paleta restrita ou modal neste documento.
 
 Referências: [nova UI](https://www.zakeke.com/blog/introducing-the-new-zakeke-customizer-ui/), [demo](https://store.zakeke.com/products/custom-phone-case), [texto](https://zakeke.zendesk.com/hc/en-us/articles/4406007851282-Text-tool), [qualidade](https://zakeke.zendesk.com/hc/en-us/articles/360016059114-Warning-message-for-low-quality-images) e [área imprimível](https://zakeke.zendesk.com/hc/en-us/articles/360020902099-Print-Area). Referência de capacidade e interação; identidade visual Auteliê.
 
@@ -25,7 +48,7 @@ Contrato: `/personalize/editor/{product_id}/`, desktop ≥1024 com painel latera
 
 Design v2 preserva IDs, ordem, bloqueio, tipografia, transformações e associação de imagens. Coleção de originais privados substitui o upload único. Finalize rejeita erros explicitamente e não descarta objetos nem troca fontes/cores silenciosamente. Formato v1 continua legível e pedidos antigos imutáveis. O navegador compõe localmente e envia ao confirmar; servidor verifica limites, MIME, dimensões e ownership. Avisos de resolução efetiva e margem não bloqueiam a compra. Corte, sangria e tamanho exato seguem §16.
 
-Fora deste contrato: templates, cliparts, projetos na conta, frente/verso, variações, preço por objeto, recorte avançado, texto curvo, efeitos, IA, 3D/AR e exportação vetorial. Sem SaaS obrigatório. Mockups representativos administráveis são gate de aceite; fixtures técnicas não equivalem a fotos reais.
+Fora deste contrato: templates, cliparts, projetos na conta, frente/verso, variações além do pacote, preço por objeto, recorte avançado, texto curvo, efeitos, IA, 3D/AR e exportação vetorial. Sem SaaS obrigatório. Mockups representativos administráveis são gate de aceite; fixtures técnicas não equivalem a fotos reais.
 
 Inventário editorial: `/personalize/` em Gutenberg/mídia; nome, foto, preço e disponibilidade no produto WooCommerce; mockup, máscara, medidas, DPI, sangria, margem e instrução comercial na aba Personalização; rótulos funcionais em traduções. Reprovisionamento deve preservar edições.
 

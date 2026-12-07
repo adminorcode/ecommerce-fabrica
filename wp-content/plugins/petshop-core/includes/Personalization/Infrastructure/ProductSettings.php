@@ -27,6 +27,7 @@ final class ProductSettings
     public const META_MAX_TEXT_BOXES = '_petshop_personalization_max_text_boxes';
     public const META_FONTS = '_petshop_personalization_fonts';
     public const META_COLORS = '_petshop_personalization_colors';
+    public const META_OBSERVATION_HINT = '_petshop_personalization_observation_hint';
 
     public const DEFAULT_FONTS = 'Arial, Georgia, Verdana, Courier New';
     public const DEFAULT_COLORS = '#111111, #ffffff, #17676a, #e2703a';
@@ -53,6 +54,7 @@ final class ProductSettings
         public readonly int $maxTextBoxes,
         public readonly array $fonts,
         public readonly array $colors,
+        public readonly string $observationHint,
     ) {
     }
 
@@ -77,12 +79,29 @@ final class ProductSettings
             self::normalizeTextBoxes((int) get_post_meta($productId, self::META_MAX_TEXT_BOXES, true)),
             $fonts,
             $colors,
+            (string) get_post_meta($productId, self::META_OBSERVATION_HINT, true),
         );
     }
 
+    /** Offered to buyers only as a variable product with at least one sellable pack. */
     public static function isEnabledFor(int $productId): bool
     {
-        return self::forProduct($productId)->isUsable();
+        $product = wc_get_product($productId);
+
+        return $product instanceof \WC_Product
+            && self::forProduct($productId)->isUsable()
+            && \Petshop\Core\Personalization\WooCommerce\PackCatalog::isPackProduct($product);
+    }
+
+    /** Initial guidance provisioned into META_OBSERVATION_HINT; the product field is the editable source. */
+    public static function defaultObservationHint(): string
+    {
+        return __('Informe os tamanhos e quantas peças de cada um. Exemplo: 5 P e 5 M.', 'petshop-core');
+    }
+
+    public function observationHint(): string
+    {
+        return trim($this->observationHint) !== '' ? $this->observationHint : self::defaultObservationHint();
     }
 
     /**

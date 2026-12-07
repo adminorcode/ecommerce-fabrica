@@ -22,6 +22,9 @@ defined('ABSPATH') || exit;
 final class CartIntegration
 {
     public const CART_KEY = 'petshop_personalization';
+    public const OBSERVATION_FIELD = 'petshop_personalization_observation';
+    public const OBSERVATION_MIN = 3;
+    public const OBSERVATION_MAX = 500;
 
     public static function bootstrap(): void
     {
@@ -65,7 +68,35 @@ final class CartIntegration
             return false;
         }
 
+        if (self::sanitizeObservation($_REQUEST[self::OBSERVATION_FIELD] ?? null) === null) {
+            wc_add_notice(self::observationError(), 'error');
+
+            return false;
+        }
+
         return true;
+    }
+
+    /** Free text with the sizes; required, trimmed and bounded. Null means invalid. */
+    public static function sanitizeObservation(mixed $raw): ?string
+    {
+        if (!is_string($raw)) {
+            return null;
+        }
+        $clean = trim(sanitize_textarea_field(wp_unslash($raw)));
+        $length = mb_strlen($clean);
+
+        return $length >= self::OBSERVATION_MIN && $length <= self::OBSERVATION_MAX ? $clean : null;
+    }
+
+    public static function observationError(): string
+    {
+        return sprintf(
+            /* translators: 1: minimum characters, 2: maximum characters */
+            __('Preencha “Tamanhos e observações” com %1$d a %2$d caracteres.', 'petshop-core'),
+            self::OBSERVATION_MIN,
+            self::OBSERVATION_MAX
+        );
     }
 
     /**
@@ -98,6 +129,7 @@ final class CartIntegration
             'summary' => $attached->textSummary,
             'hash' => $attached->snapshotHash,
             'schema' => $attached->designSchemaVersion,
+            'observation' => (string) self::sanitizeObservation($_REQUEST[self::OBSERVATION_FIELD] ?? null),
         ];
 
         // Distinct arts must never collapse into a single cart line.
@@ -123,6 +155,13 @@ final class CartIntegration
             'value' => $meta['summary'],
             'display' => esc_html($meta['summary']),
         ];
+        if ($meta['observation'] !== '') {
+            $itemData[] = [
+                'key' => __('Tamanhos e observações', 'petshop-core'),
+                'value' => $meta['observation'],
+                'display' => esc_html($meta['observation']),
+            ];
+        }
 
         return $itemData;
     }
@@ -203,6 +242,9 @@ final class CartIntegration
         $item->update_meta_data(SnapshotOrderItem::META_SUMMARY, $meta['summary']);
         $item->update_meta_data(SnapshotOrderItem::META_HASH, $meta['hash']);
         $item->update_meta_data(SnapshotOrderItem::META_SCHEMA, (string) $meta['schema']);
+        if ($meta['observation'] !== '') {
+            $item->update_meta_data(SnapshotOrderItem::META_OBSERVATION, $meta['observation']);
+        }
     }
 
     /**
@@ -236,7 +278,7 @@ final class CartIntegration
 
     /**
      * @param array<string, mixed> $cartItem
-     * @return array{public_id: string, summary: string, hash: string, schema: int}|null
+     * @return array{public_id: string, summary: string, hash: string, schema: int, observation: string}|null
      */
     public static function cartItemMeta(array $cartItem): ?array
     {
@@ -255,6 +297,7 @@ final class CartIntegration
             'summary' => (string) ($meta['summary'] ?? ''),
             'hash' => (string) ($meta['hash'] ?? ''),
             'schema' => (int) ($meta['schema'] ?? Personalization::DESIGN_SCHEMA_VERSION),
+            'observation' => (string) ($meta['observation'] ?? ''),
         ];
     }
 

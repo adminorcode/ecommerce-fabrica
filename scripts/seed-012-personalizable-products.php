@@ -131,10 +131,13 @@ $catalog = [
     ],
 ];
 
+$ensurePacks = require __DIR__ . '/lib/012-packs.php';
 $ids = [];
 foreach ($catalog as $item) {
     $mockupId = $ensureAttachment($item['mockup'], $item['rgb'][0], $item['rgb'][1], $item['rgb'][2]);
     $ids[$item['sku']] = $ensureProduct($item, $mockupId);
+    // Personalizable products sell by pack; products that already sell packs keep the merchant's setup.
+    $ensurePacks($ids[$item['sku']], ['10' => '50.00', '20' => '80.00'], true);
 }
 
 \Petshop\Core\Personalization\PersonalizationModule::maybeMigrate();

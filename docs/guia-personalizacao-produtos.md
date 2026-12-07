@@ -2,11 +2,11 @@
 
 Público: quem cadastra produtos na loja. Nenhuma etapa de publicação exige alteração de código.
 
-A personalização vive no `petshop-core`, com editor 2D dedicado para produtos simples. O lançamento cobre bandana e adesivo; uma superfície por produto. A forma vem da máscara cadastrada.
+A personalização vive no `petshop-core`, com editor 2D dedicado. Todo produto personalizável é **variável** e vendido por pacote (seção 4.1). O lançamento cobre bandana e adesivo; uma superfície por produto. A forma vem da máscara cadastrada.
 
 ## 1. O que a loja já faz
 
-Num produto simples habilitado, o cliente clica em **Personalizar produto**, monta a arte e confirma. A loja grava a personalização, liga essa arte ao item do carrinho e, depois, ao item do pedido. Duas artes do mesmo produto permanecem em linhas distintas.
+Num produto variável habilitado, com pacotes, o cliente clica em **Personalizar produto**, monta a arte, escolhe o pacote e informa os tamanhos. A loja grava a personalização, liga essa arte ao item do carrinho e, depois, ao item do pedido. Duas artes do mesmo produto permanecem em linhas distintas.
 
 ```text
 Produto WooCommerce
@@ -26,7 +26,7 @@ O arquivo de produção já sai no tamanho calculado por `milímetros ÷ 25,4 ×
 
 ## 2. Uma superfície
 
-Cada produto tem uma área de impressão. A forma dessa área é a máscara cadastrada nele. Sem molde fixo: bandana, adesivo ou outro produto simples usam a própria máscara.
+Cada produto tem uma área de impressão. A forma dessa área é a máscara cadastrada nele. Sem molde fixo: bandana, adesivo ou outro produto usam a própria máscara.
 
 | Peça | Papel | Onde está |
 | --- | --- | --- |
@@ -88,6 +88,7 @@ Com sangria 0, a mesma bandana gera **1622 × 811 px**. O exemplo quadrado antig
 | Margem de segurança (mm) | Faixa interna da linha de corte | Só guia. O editor avisa se o texto sair dela e ainda deixa confirmar. |
 | Permitir texto | Libera caixas de texto | Ligado por padrão. |
 | Permitir imagem do cliente | Libera uploads JPEG/PNG/WebP | Várias imagens, dentro dos limites técnicos globais. |
+| Orientação da observação | Texto abaixo do campo **Tamanhos e observações**, na revisão | Explique como informar os tamanhos. O provisionamento grava “Informe os tamanhos e quantas peças de cada um. Exemplo: 5 P e 5 M.”. |
 
 Abaixo da margem o painel mostra o tamanho do PNG, já com a sangria. Sem sangria, a bandana M aparece como `1622 × 811 px`. Com 3 mm de sangria, passa a `1658 × 847 px`.
 
@@ -117,6 +118,25 @@ As medidas da bandana vêm do guia; DPI, sangria, margem e tolerâncias ainda pr
 
 Abra a aba **Personalização**, use **Selecionar imagem** e escolha outro arquivo na Biblioteca de mídia. O texto alternativo é editado na Biblioteca de mídia. Pedido já fechado conserva o snapshot da configuração da compra.
 
+### 4.1 Pacotes (unidades × valor)
+
+O produto personalizável é vendido por pacote. Cada pacote é uma variação do WooCommerce, por exemplo 10 unidades por R$ 50 e 20 unidades por R$ 80.
+
+1. Em **Produtos → Atributos**, use o atributo **Pacote**. Cadastre um termo por pacote, como “10 unidades” e “20 unidades”. A ordem dos termos é a ordem no editor.
+2. No produto, em **Dados do produto**, escolha **Produto variável**.
+3. Na aba **Atributos**, adicione **Pacote**, selecione os termos e marque **Usado para variações**.
+4. Na aba **Variações**, gere as variações. Em cada uma, preencha preço, estoque e SKU.
+5. Clique em **Atualizar**.
+
+Regras:
+
+- Só aparecem no editor os pacotes publicados, com preço e em estoque.
+- Produto simples com personalização habilitada não abre o editor. A aba **Personalização** mostra o aviso em vermelho até existir pelo menos um pacote.
+- No editor, a quantidade é o número de pacotes. O total é o preço do pacote × a quantidade.
+- A arte é única, na medida cadastrada no produto. Os tamanhos das peças vão no campo **Tamanhos e observações**, obrigatório, com 3 a 500 caracteres.
+- A observação aparece no carrinho, no checkout, na confirmação, nos e-mails, em **Minha conta**, no pedido do admin, na fila de produção e no `resumo.txt` do ZIP.
+- Na vitrine, o card mostra só **Personalizar**, sem os botões de variação. A página do produto troca o formulário de variações pelo botão do editor.
+
 ## 6. Produto sem personalização
 
 Com **Habilitar personalização** desmarcado, ou com largura, altura ou DPI inválidos, o produto segue o fluxo comum: sem botão extra e sem editor.
@@ -132,7 +152,7 @@ Com **Habilitar personalização** desmarcado, ou com largura, altura ou DPI inv
 
 1. Na página do produto aparecem a instrução e o botão **Personalizar produto**.
 2. Abre uma página dedicada. Há texto multilinha, fontes locais (Nunito Sans e Kalam), tamanho, negrito/itálico, alinhamento e cor livre. Várias imagens e textos podem ser selecionados, ordenados, bloqueados, duplicados e excluídos pelo painel Camadas. Zoom/pan não alteram a impressão. O histórico preserva também imagens removidas.
-3. Revisar arte envia os originais e gera prévia recortada e PNG com sangria. A revisão mostra produto, preço e quantidade: Voltar à edição ou Adicionar ao carrinho. Qualquer mudança exige nova revisão. Avisos de resolução e margem não bloqueiam por si só; resolução é recalculada conforme a escala física da imagem.
+3. Revisar arte envia os originais e gera prévia recortada e PNG com sangria. A revisão mostra produto, pacote, número de pacotes e total, além do campo obrigatório **Tamanhos e observações**: Voltar à edição ou Adicionar ao carrinho. Qualquer mudança exige nova revisão. Avisos de resolução e margem não bloqueiam por si só; resolução é recalculada conforme a escala física da imagem.
 4. A prévia segue no carrinho, no checkout, no e-mail e em **Minha conta → Pedidos**.
 5. Artes diferentes do mesmo produto não se juntam na mesma linha.
 
@@ -152,7 +172,9 @@ As guias não saem na prévia nem no PNG.
 - [ ] Sangria e margem de segurança gravadas com os milímetros da confecção. Zero é medida válida.
 - [ ] Fontes e cores existem no processo de impressão.
 - [ ] Instrução comercial revisada.
-- [ ] Teste: personalizar, adicionar ao carrinho e conferir a prévia no checkout.
+- [ ] Produto variável com o atributo **Pacote**, cada variação com preço e estoque.
+- [ ] Orientação da observação revisada.
+- [ ] Teste: personalizar, escolher o pacote, informar os tamanhos, adicionar ao carrinho e conferir a prévia e a observação no checkout.
 - [ ] O PNG na fila mede a área acabada mais a sangria dos dois lados, sem mockup e sem guias.
 - [ ] Texto de prova permanece dentro da margem de segurança.
 

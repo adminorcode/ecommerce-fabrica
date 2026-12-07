@@ -33,9 +33,10 @@ final class ProductConfiguration
             return;
         }
         $product = wc_get_product(get_queried_object_id());
-        if (!$product instanceof \WC_Product || !$product->is_type('simple') || !$product->is_purchasable() || !$product->is_in_stock() || !ProductSettings::isEnabledFor($product->get_id())) {
+        if (!$product instanceof \WC_Product || !ProductSettings::isEnabledFor($product->get_id())) {
             return;
         }
+        // Removes both the simple and the variations form: the pack is chosen in the editor.
         remove_action('woocommerce_single_product_summary', 'woocommerce_template_single_add_to_cart', 30);
         add_action('woocommerce_single_product_summary', [self::class, 'renderEditorEntry'], 30);
     }
@@ -89,6 +90,21 @@ final class ProductConfiguration
             'rows' => 3,
             'value' => $settings->instruction,
         ]);
+
+        woocommerce_wp_textarea_input([
+            'id' => ProductSettings::META_OBSERVATION_HINT,
+            'label' => __('Orientação da observação', 'petshop-core'),
+            'description' => __('Exibida acima do campo obrigatório “Tamanhos e observações” na revisão da arte.', 'petshop-core'),
+            'desc_tip' => true,
+            'rows' => 2,
+            'value' => $settings->observationHint(),
+        ]);
+
+        $product = $productId > 0 ? wc_get_product($productId) : null;
+        $sellsPacks = $product instanceof \WC_Product && PackCatalog::isPackProduct($product);
+        echo '<p class="form-field"><span class="description"' . ($settings->enabled && !$sellsPacks ? ' style="color:#b32d2e;font-weight:600"' : '') . '>'
+            . esc_html__('Venda por pacote: use produto variável com o atributo Pacote (ex.: “10 unidades”) e informe preço e estoque em cada variação. Sem pelo menos um pacote à venda, o editor não é oferecido.', 'petshop-core')
+            . '</span></p>';
 
         echo '</div><div class="options_group">';
 
@@ -197,6 +213,11 @@ final class ProductConfiguration
             : '';
         self::saveOrDelete($productId, ProductSettings::META_INSTRUCTION, $instruction);
 
+        $hint = isset($_POST[ProductSettings::META_OBSERVATION_HINT]) && is_scalar($_POST[ProductSettings::META_OBSERVATION_HINT])
+            ? sanitize_textarea_field(wp_unslash((string) $_POST[ProductSettings::META_OBSERVATION_HINT]))
+            : '';
+        self::saveOrDelete($productId, ProductSettings::META_OBSERVATION_HINT, $hint);
+
         foreach ([ProductSettings::META_MOCKUP_ID, ProductSettings::META_MASK_ID] as $metaKey) {
             $attachmentId = isset($_POST[$metaKey]) ? absint($_POST[$metaKey]) : 0;
             if ($attachmentId > 0 && get_post_type($attachmentId) !== 'attachment') {
@@ -252,7 +273,7 @@ final class ProductConfiguration
     public static function renderCallToAction(\WC_Product $product): void
     {
         $settings = ProductSettings::forProduct($product->get_id());
-        if (!$settings->isUsable() || !$product->is_type('simple') || !$product->is_purchasable() || !$product->is_in_stock()) {
+        if (!ProductSettings::isEnabledFor($product->get_id())) {
             return;
         }
 

@@ -28,6 +28,9 @@ try {
             $publicId = (string) $item->get_meta(SnapshotOrderItem::META_PUBLIC_ID);
             $art = PersonalizationRepository::findByPublicId($publicId);
             $assert($art !== null && $art->orderId === $order->get_id() && $art->designSchemaVersion === 2, 'Snapshot HPOS incorreto.');
+            $details = SnapshotOrderItem::purchaseDetails($art);
+            $assert($item->get_variation_id() > 0 && $details !== null && $details['pack'] === '10 unidades' && $details['quantity'] === 2, 'Pacote ou quantidade de pacotes incorretos no pedido.');
+            $assert(str_contains($details['observation'], '5 P e 5 M'), 'Observação de tamanhos ausente no pedido.');
             $design = json_decode($art->designJson, true);
             $assert(count($design['objects']) === 5 && str_contains($art->textSummary, 'Versão final'), 'Arte final ou camada perdida no pedido.');
             $assert($art->status === PersonalizationStatus::Review, 'Pagamento não levou à fila de revisão.');

@@ -26,7 +26,8 @@ $png = static function (int $w, int $h, int $color = 0x17676a): string {
 $actor = get_current_user_id();
 $admins = get_users(['role' => 'administrator', 'number' => 1, 'fields' => 'ID']);
 wp_set_current_user((int) $admins[0]);
-$product = new WC_Product_Simple(); $product->set_name('Contrato automatizado 012'); $product->set_sku('QA012-CONTRACT-' . wp_generate_uuid4()); $product->set_status('publish'); $product->set_catalog_visibility('hidden'); $product->set_regular_price('1'); $productId = $product->save();
+$product = new WC_Product_Simple(); $product->set_name('Contrato automatizado 012'); $product->set_sku('QA012-CONTRACT-' . wp_generate_uuid4()); $product->set_status('publish'); $product->set_catalog_visibility('hidden'); $productId = $product->save();
+$packs = (require __DIR__ . '/lib/012-packs.php')($productId, ['10' => '1.00', '20' => '1.80'], false); $product = wc_get_product($productId);
 $drafts = []; $uploads = []; $order = null;
 try {
     foreach ([ProductSettings::META_ENABLED => 'yes', ProductSettings::META_ALLOW_IMAGE => 'yes', ProductSettings::META_ALLOW_TEXT => 'yes', ProductSettings::META_WIDTH_MM => '280', ProductSettings::META_HEIGHT_MM => '280', ProductSettings::META_DPI => '150', ProductSettings::META_BLEED_MM => '3', ProductSettings::META_SAFE_MARGIN_MM => '5'] as $key => $value) { update_post_meta($productId, $key, $value); }
@@ -103,5 +104,6 @@ try {
     }
     foreach ($drafts as $draft) { PersonalizationRepository::purge($draft); }
     if ($order instanceof WC_Order) { $order->delete(true); }
+    foreach ($packs as $variationId) { wc_get_product($variationId)?->delete(true); }
     $product->delete(true); wp_set_current_user($actor);
 }

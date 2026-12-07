@@ -87,6 +87,8 @@
             } );
         } );
         $( '[data-quantity]' ).addEventListener( 'input', renderReviewSummary );
+        $( '[data-pack]' ).addEventListener( 'change', selectPack );
+        $( '[data-observation]' ).addEventListener( 'input', function () { $('[data-observation]').setCustomValidity(''); $('[data-observation-error]').hidden = true; } );
         // `input` previews on the canvas while typing; `change` records one history step.
         $$( '[data-prop]' ).forEach( function ( input ) {
             input.addEventListener( 'input', function () { changeProperty( input, true ); } );
@@ -326,16 +328,31 @@
         var amount = fixed[0].replace(/\B(?=(\d{3})+(?!\d))/g, c.thousandSeparator) + (c.decimals > 0 ? c.decimalSeparator + fixed[1] : '');
         return c.format.replace('%1$s', c.symbol).replace('%2$s', amount);
     }
+    // The pack (a WooCommerce variation) sets the unit price and the quantity limits; quantity counts packs.
+    function currentPack() { var id = parseInt($('[data-pack]').value, 10); return config.packs.find(function (pack) { return pack.id === id; }) || null; }
+    function selectPack() {
+        var pack = currentPack(), quantity = $('[data-quantity]'); if ( !pack ) { return; }
+        quantity.min = String(pack.min); if ( pack.max > 0 ) { quantity.max = String(pack.max); } else { quantity.removeAttribute('max'); }
+        var value = parseInt(quantity.value, 10) || pack.min; quantity.value = String(Math.max(pack.min, pack.max > 0 ? Math.min(pack.max, value) : value));
+        $('[data-pack-price]').textContent = formatPrice(pack.price); renderReviewSummary();
+    }
+    function observationValue() {
+        var field = $('[data-observation]'), value = field.value.trim(), limits = config.observation, message = '';
+        if ( value.length < limits.min ) { message = text.observationShort.replace('%d', limits.min); } else if ( value.length > limits.max ) { message = text.observationLong.replace('%d', limits.max); }
+        field.setCustomValidity(message); $('[data-observation-error]').textContent = message; $('[data-observation-error]').hidden = !message;
+        if ( message ) { field.setAttribute('aria-invalid', 'true'); field.focus(); announce(message); return null; }
+        field.removeAttribute('aria-invalid'); return value;
+    }
     function renderReviewSummary() {
-        var quantity = Math.max(1, parseInt($('[data-quantity]').value, 10) || 1), warnings = currentWarnings(), box = $('[data-review-warnings]');
-        $('[data-review-quantity]').textContent = String(quantity); $('[data-review-total]').textContent = formatPrice(config.price * quantity);
+        var quantity = Math.max(1, parseInt($('[data-quantity]').value, 10) || 1), warnings = currentWarnings(), box = $('[data-review-warnings]'), pack = currentPack();
+        $('[data-review-pack]').textContent = pack ? pack.label : ''; $('[data-review-quantity]').textContent = String(quantity); $('[data-review-total]').textContent = pack ? formatPrice(pack.price * quantity) : '';
         box.querySelector('ul').replaceChildren.apply(box.querySelector('ul'), warnings.map(function (message) { var li = document.createElement('li'); li.textContent = message; return li; }));
         box.hidden = !warnings.length;
     }
     function setZoom( value ) { if(state.busy) { return; } state.zoom = Math.max(.5, Math.min(4, value)); state.canvas.zoomToPoint(new fabric.Point(state.view.width / 2, state.view.height / 2), state.zoom); $('[data-zoom]').textContent = Math.round(state.zoom * 100) + '%'; }
     function setBusy( value ) {
         state.busy = value; state.dragging = null; dom.root.setAttribute('aria-busy', String(value)); if ( state.canvas ) { state.canvas.skipTargetFind = value || state.pan; }
-        button('edit').disabled = value; $('[data-quantity]').disabled = value;
+        button('edit').disabled = value; $('[data-quantity]').disabled = value; $('[data-pack]').disabled = value; $('[data-observation]').readOnly = value;
         $$('.pe-tools button, .pe-panel button, .pe-panel input, .pe-panel textarea, .pe-panel select, .pe-canvas-tools button, .pe-selection-tools button, .pe-empty button').forEach(function (input) { input.disabled = value; });
         if ( !value ) { button('addText').disabled = !product.allowText; $('[data-upload]').disabled = !product.allowImage; syncProperties(); } updateButtons();
     }
@@ -371,8 +388,10 @@
         } finally { setBusy(false); }
     }
     async function addToCart() {
-        if ( state.busy || !state.confirmed ) { return; } var quantity = $('[data-quantity]'); if ( !quantity.checkValidity() ) { quantity.reportValidity(); return; } setBusy(true);
-        try { var payload = form(config.cartAction); payload.append('public_id', state.confirmed.publicId); payload.append('quantity', quantity.value); var result = await request(payload); await deleteDraft(); state.pendingSave = false; window.location.assign(result.cartUrl); }
+        if ( state.busy || !state.confirmed ) { return; } var quantity = $('[data-quantity]'), pack = currentPack();
+        if ( !pack ) { $('[data-pack]').focus(); announce(text.packRequired); return; } if ( !quantity.checkValidity() ) { quantity.reportValidity(); return; }
+        var observation = observationValue(); if ( observation === null ) { return; } setBusy(true);
+        try { var payload = form(config.cartAction); payload.append('public_id', state.confirmed.publicId); payload.append('quantity', quantity.value); payload.append('variation_id', String(pack.id)); payload.append(config.observation.field, observation); var result = await request(payload); await deleteDraft(); state.pendingSave = false; window.location.assign(result.cartUrl); }
         catch (error) { setBusy(false); throw error; }
     }
     function mutate( callback ) { var item = selected(); if ( !item || item.editorLocked || state.busy ) { return; } callback(item); item.setCoords(); commit(); }

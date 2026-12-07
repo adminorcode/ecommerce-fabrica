@@ -143,6 +143,11 @@ final class PersonalizationsPage
         self::detailRow(__('Resumo', 'petshop-core'), $personalization->textSummary);
         self::detailRow(__('Produto', 'petshop-core'), self::productLabel($personalization->productId));
         self::detailRow(__('Pedido', 'petshop-core'), self::orderLabel($personalization));
+        $purchase = \Petshop\Core\Personalization\Application\SnapshotOrderItem::purchaseDetails($personalization);
+        if ($purchase !== null) {
+            self::detailRow(__('Pacote', 'petshop-core'), sprintf('%s × %d', $purchase['pack'], $purchase['quantity']));
+            self::detailRow(__('Tamanhos e observações', 'petshop-core'), $purchase['observation']);
+        }
         self::detailRow(
             __('Área de impressão', 'petshop-core'),
             self::printAreaLabel($specification)

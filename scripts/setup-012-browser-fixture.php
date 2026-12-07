@@ -5,6 +5,7 @@ defined('ABSPATH') || exit;
 if (!defined('WP_CLI') || !WP_CLI) { throw new RuntimeException('Execute com WP-CLI.'); }
 use Petshop\Core\Personalization\Infrastructure\ProductSettings;
 
+$ensurePacks = require __DIR__ . '/lib/012-packs.php';
 $fixture = ['products' => []];
 $qaMedia = static function (string $kind, GdImage $image): int {
     ob_start(); imagepng($image); $binary = (string) ob_get_clean(); imagedestroy($image); $hash = hash('sha256', $binary);
@@ -20,16 +21,18 @@ $qaMedia = static function (string $kind, GdImage $image): int {
 };
 foreach (['bandana' => [274.7, 137.4, 150, 3], 'adesivo' => [100, 100, 300, 0]] as $kind => [$widthMm, $heightMm, $dpi, $bleed]) {
     $sku = 'QA012-EDITOR-' . strtoupper($kind); $id = wc_get_product_id_by_sku($sku);
-    $p = $id > 0 ? wc_get_product($id) : new WC_Product_Simple();
+    $p = $id > 0 ? wc_get_product($id) : new WC_Product_Variable();
     if ($id > 0 && $p->get_meta('_petshop_012_qa') !== 'yes') { throw new RuntimeException('Colisão com produto não gerenciado.'); }
-    $p->set_name('Teste editor 012 — ' . $kind); $p->set_sku($sku); $p->set_regular_price('1.00'); $p->set_catalog_visibility('hidden'); $p->set_status('publish');
+    $p->set_name('Teste editor 012 — ' . $kind); $p->set_sku($sku); $p->set_catalog_visibility('hidden'); $p->set_status('publish');
     $p->set_stock_status('instock'); $p->set_manage_stock(false); $p->set_weight('0.1'); $p->set_length('30'); $p->set_width('30'); $p->set_height('1'); $p->update_meta_data('_petshop_012_qa', 'yes');
     $p->save(); $id = $p->get_id();
     $sampleId = wc_get_product_id_by_sku('PLAN012-' . strtoupper($kind)); $sample = ProductSettings::forProduct($sampleId);
     $mockupId = $sample->mockupId; $maskId = $sample->maskId;
     if ($kind === 'bandana') { $render = require __DIR__ . '/lib/012-bandana-artwork.php'; $artwork = $render($widthMm, $heightMm, $bleed); $mockupId = $qaMedia('mockup', $artwork['mockup']); $maskId = $qaMedia('mask', $artwork['mask']); }
     foreach ([ProductSettings::META_ENABLED => 'yes', ProductSettings::META_ALLOW_TEXT => 'yes', ProductSettings::META_ALLOW_IMAGE => 'yes', ProductSettings::META_WIDTH_MM => (string) $widthMm, ProductSettings::META_HEIGHT_MM => (string) $heightMm, ProductSettings::META_DPI => (string) $dpi, ProductSettings::META_BLEED_MM => (string) $bleed, ProductSettings::META_SAFE_MARGIN_MM => '5', ProductSettings::META_MOCKUP_ID => (string) $mockupId, ProductSettings::META_MASK_ID => (string) $maskId] as $key => $value) { update_post_meta($id, $key, $value); }
-    $fixture['products'][$kind] = ['id' => $id, 'editor' => home_url('/personalize/editor/' . $id . '/'), 'legacy' => add_query_arg('petshop_personalize', '1', get_permalink($id))];
+    // QA packs have fixed, cheap prices so the browser gate can assert the totals.
+    $packs = $ensurePacks($id, ['10' => '1.00', '20' => '1.80'], false);
+    $fixture['products'][$kind] = ['id' => $id, 'packs' => $packs, 'editor' => home_url('/personalize/editor/' . $id . '/'), 'legacy' => add_query_arg('petshop_personalize', '1', get_permalink($id))];
 }
 $login = 'qa012_editor'; $user = get_user_by('login', $login);
 if ($user instanceof WP_User && get_user_meta($user->ID, '_petshop_012_qa', true) !== 'yes') { throw new RuntimeException('Colisão com usuário não gerenciado.'); }

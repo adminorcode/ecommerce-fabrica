@@ -42,7 +42,7 @@ final class UploadController
         $productId = isset($_POST['product_id']) ? absint($_POST['product_id']) : 0;
         $settings = ProductSettings::forProduct($productId);
         $product = wc_get_product($productId);
-        if (!$product instanceof \WC_Product || !$product->is_type('simple') || $product->get_status() !== 'publish' || !$product->is_purchasable() || !$product->is_in_stock() || !$settings->isUsable() || !$settings->allowImage) {
+        if (!$product instanceof \WC_Product || !ProductSettings::isEnabledFor($productId) || !$settings->allowImage) {
             wp_send_json_error(['message' => __('Este produto não aceita envio de imagem.', 'petshop-core')], 400);
         }
 

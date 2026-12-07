@@ -11,6 +11,7 @@ use Petshop\Core\Personalization\Infrastructure\ProductSettings;
 // Only upgrade the exact managed sample, never arbitrary bandana products.
 $productId = wc_get_product_id_by_sku('PLAN012-BANDANA');
 if ($productId <= 0) { WP_CLI::log('Bandana de amostra ausente; nenhuma alteração.'); return; }
+(require __DIR__ . '/lib/012-packs.php')($productId, ['10' => '50.00', '20' => '80.00'], true);
 $settings = ProductSettings::forProduct($productId);
 $visualKey = (string) get_post_meta($settings->mockupId, '_petshop_012_editor_visual', true);
 $maskKey = (string) get_post_meta($settings->maskId, '_petshop_012_editor_visual', true);

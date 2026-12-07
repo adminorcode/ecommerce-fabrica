@@ -10,6 +10,7 @@ use Petshop\Core\Personalization\Infrastructure\PersonalizationRepository;
 use Petshop\Core\Personalization\Infrastructure\SessionIdentity;
 use Petshop\Core\Personalization\WooCommerce\EditorSurface;
 use Petshop\Core\Personalization\WooCommerce\CartIntegration;
+use Petshop\Core\Personalization\WooCommerce\PackCatalog;
 
 defined('ABSPATH') || exit;
 
@@ -36,6 +37,14 @@ final class EditorCartController
         if (!$art instanceof Personalization || !AttachToCart::isOwnedByCurrentVisitor($art) || !AttachToCart::isUsableInCart($art) || !is_scalar($rawQuantity) || !ctype_digit((string) $rawQuantity) || (int) $rawQuantity < 1) {
             wp_send_json_error(['message' => __('Arte ou quantidade inválida. Revise a personalização.', 'petshop-core')], 400);
         }
+        $pack = PackCatalog::resolve($art->productId, isset($_POST['variation_id']) ? absint($_POST['variation_id']) : 0);
+        if (!$pack instanceof \WC_Product_Variation) {
+            wp_send_json_error(['message' => __('Escolha um pacote disponível.', 'petshop-core')], 400);
+        }
+        $observation = CartIntegration::sanitizeObservation($_POST[CartIntegration::OBSERVATION_FIELD] ?? null);
+        if ($observation === null) {
+            wp_send_json_error(['message' => CartIntegration::observationError()], 400);
+        }
         $lock = 'petshop_pz_cart_' . hash('sha256', (SessionIdentity::hash() ?? '') . $publicId);
         if (!add_option($lock, time(), '', false)) {
             if ((int) get_option($lock) < time() - 120) {
@@ -54,7 +63,8 @@ final class EditorCartController
             }
             if (!$exists) {
                 $_REQUEST[EditorSurface::FIELD_NAME] = $publicId;
-                $key = WC()->cart->add_to_cart($art->productId, (int) $rawQuantity);
+                $_REQUEST[CartIntegration::OBSERVATION_FIELD] = wp_slash($observation);
+                $key = WC()->cart->add_to_cart($art->productId, (int) $rawQuantity, $pack->get_id(), $pack->get_variation_attributes());
                 if (!$key || empty(WC()->cart->cart_contents[$key][CartIntegration::CART_KEY])) {
                     if ($key) {
                         WC()->cart->remove_cart_item($key);

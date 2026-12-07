@@ -178,7 +178,7 @@ final class DownloadController
             }
             $zip->addFromString(
                 sprintf('pedido-%d/%s/resumo.txt', $orderId, $personalization->publicId),
-                $personalization->textSummary . "\n" . $personalization->snapshotHash . "\n"
+                self::packageSummary($personalization)
             );
             $zip->addFromString(sprintf('pedido-%d/%s/design.json', $orderId, $personalization->publicId), $personalization->designJson);
         }
@@ -216,6 +216,21 @@ final class DownloadController
         }
 
         return AttachToCart::isOwnedByCurrentVisitor($personalization);
+    }
+
+    private static function packageSummary(Personalization $personalization): string
+    {
+        $lines = [$personalization->textSummary];
+        $details = \Petshop\Core\Personalization\Application\SnapshotOrderItem::purchaseDetails($personalization);
+        if ($details !== null) {
+            /* translators: 1: pack label, 2: number of packs */
+            $lines[] = sprintf(__('Pacote: %1$s × %2$d', 'petshop-core'), $details['pack'], $details['quantity']);
+            /* translators: %s: buyer observation with sizes */
+            $lines[] = sprintf(__('Tamanhos e observações: %s', 'petshop-core'), $details['observation']);
+        }
+        $lines[] = $personalization->snapshotHash;
+
+        return implode("\n", $lines) . "\n";
     }
 
     private static function ensureCartSession(): void

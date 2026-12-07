@@ -31,7 +31,7 @@ async function login(page) {
   let response = await page.request.get(`${base}/wp-json/wc/store/v1/cart`);
   let cart = await response.json();
   for (const item of cart.items) {
-    assert(Object.values(fixture.products).some(product=>product.id===item.id), 'QA account contains unrelated cart data');
+    assert(Object.values(fixture.products).some(product=>Object.values(product.packs).includes(item.id)), 'QA account contains unrelated cart data');
     response = await page.request.post(`${base}/wp-json/wc/store/v1/cart/remove-item`,{headers:{Nonce:response.headers().nonce},data:{key:item.key}});
     assert(response.ok(), 'Could not reset previous QA cart');
   }
@@ -148,13 +148,21 @@ async function reviewAndAdd(page, product, networkFailure=false) {
   await change(page,'[data-prop="text"]','Versão final'); await action(page,'review').click(); await idle(page);
   const updated = JSON.parse(field(bodies.get(product.id),'design')); assert(updated.objects.some(o=>o.text==='Versão final')); assert(!updated.objects.some(o=>o.text==='2026'));
   await page.screenshot({ path: path.join(evidence, `review-${page.viewportSize().width}-${product.id}.png`), fullPage: true });
+  // Packs: 2 × "10 unidades" (R$ 1,00 each in QA). The size note is required before the cart.
+  await page.locator('[data-pack]').selectOption(String(product.packs['10']));
+  await page.locator('[data-quantity]').fill('2'); await page.locator('[data-quantity]').dispatchEvent('input');
+  assert.match(await page.locator('[data-review-pack]').innerText(),/10 unidades/); assert.match(await page.locator('[data-review-total]').innerText(),/2,00/);
+  await page.locator('[data-observation]').fill('');
+  await action(page,'cart').click(); assert(await page.locator('[data-observation-error]').isVisible(),'Missing size note must block the cart');
+  assert(!/\/carrinho\//.test(page.url()),'Cart must not open without the size note');
+  await page.locator('[data-observation]').fill('QA 012: 5 P e 5 M');
   const navigation=page.waitForURL(url=>/\/carrinho\/?$/.test(url.pathname),{waitUntil:'domcontentloaded',timeout:30000}).then(()=>true,()=>false);
   await action(page,'cart').dblclick({timeout:5000}).catch(error=>{if(!/\/carrinho\//.test(page.url())) throw error;});
   if(!await navigation) throw new Error('Cart navigation failed: ' + (await page.locator('[data-status]').allTextContents()).join(' '));
   const cart = await (await page.request.get(`${base}/wp-json/wc/store/v1/cart`)).json();
-  const lines = cart.items.filter(item=>item.id===product.id);
+  const lines = cart.items.filter(item=>item.id===product.packs['10']);
   if(lines.length!==1) console.error('QA cart lines:',lines.map(item=>({key:item.key,extensions:item.extensions})));
-  assert.equal(lines.length,1,'Double click must not duplicate the cart line'); assert.equal(lines[0].quantity,1);
+  assert.equal(lines.length,1,'Double click must not duplicate the cart line'); assert.equal(lines[0].quantity,2);
   assert(lines[0].images.some(image=>image.src.includes('personalizations/')),'Blocks must use the private personalization preview');
   return cart;
 }
