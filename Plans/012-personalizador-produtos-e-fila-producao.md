@@ -1,7 +1,7 @@
 # Plano 012 — Personalizador de produtos e fila de produção
 
 **Status:** Em andamento  
-**ClickUp:** [Plano 012 — Personalizador de produtos e fila de produção](https://app.clickup.com/t/86e2re6au) — `in progress`.
+**ClickUp:** [Plano 012 — Personalizador de produtos e fila de produção](https://app.clickup.com/t/86e2re6au) — `review`.
 **Data:** 2026-08-03  
 **Atualização de produto:** 2026-11-11 — bandana triangular larga conforme guia do lojista; amostra M 274,7 × 137,4 mm
 **Branch sugerida:** `012-personalizador-produtos-e-fila-producao` / `codex/012-personalizador-produtos-e-fila-producao`  
