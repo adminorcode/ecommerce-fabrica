@@ -55,6 +55,17 @@ Revisão de UX de 2026-12-06 (PR #20): seis problemas corrigidos.
 - Em peças não quadradas, a vista do editor mostra só a faixa da peça. O documento, o mockup e as exportações continuam em 720 × 720.
 - Abaixo de 1024 px, abrir uma ferramenta reduz a barra de compra a quantidade e "Revisar arte" e rola a arte para cima do painel.
 
+Segunda rodada da mesma revisão (média prioridade):
+
+- O upload virou área própria com "Escolher imagens", que também aceita arrastar e soltar sobre ela e sobre o canvas.
+- O canvas vazio mostra "Comece sua arte" com Adicionar texto e Enviar imagem.
+- Ferramentas e cadeados das camadas usam ícones SVG do mesmo conjunto das propriedades.
+- Recomeçar fica afastado, desativado sem arte e sem diálogo nativo; a ação pode ser desfeita e o status avisa isso.
+- O contorno da máscara inclui as bordas que tocam o limite da imagem, como o lado superior da bandana.
+- O aviso de resolução cita o arquivo.
+- Mover vista avisa que a seleção fica suspensa.
+- A revisão mostra medida da peça, quantidade, total pelo formato de preço do WooCommerce e os avisos antes da compra, sem repetir o preço unitário.
+
 Nenhum texto comercial novo: os rótulos ficam em traduções `petshop-core`.
 
 ### Formato físico confirmado — 2026-11-11

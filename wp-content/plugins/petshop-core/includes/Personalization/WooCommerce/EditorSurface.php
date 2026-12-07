@@ -50,12 +50,12 @@ final class EditorSurface
         nocache_headers();
         header('X-Robots-Tag: noindex, nofollow');
         remove_action('wp_footer', 'petshop_render_institutional_footer', 5);
-        self::enqueueAssets($settings, $session);
+        self::enqueueAssets($product, $settings, $session);
         require plugin_dir_path(PETSHOP_CORE_FILE) . 'templates/personalizer.php';
         exit;
     }
 
-    private static function enqueueAssets(ProductSettings $settings, ?string $session): void
+    private static function enqueueAssets(\WC_Product $product, ProductSettings $settings, ?string $session): void
     {
         $base = plugin_dir_path(PETSHOP_CORE_FILE);
         wp_enqueue_script('petshop-fabric', plugins_url('assets/personalizer/vendor/fabric.min.js', PETSHOP_CORE_FILE), [], '5.3.0', true);
@@ -69,6 +69,15 @@ final class EditorSurface
             'draftAction' => DraftController::ACTION,
             'cartAction' => EditorCartController::ACTION,
             'product' => $settings->toEditorPayload(),
+            // Review total follows the store's own price display and currency format.
+            'price' => (float) wc_get_price_to_display($product),
+            'currency' => [
+                'symbol' => html_entity_decode(get_woocommerce_currency_symbol(), ENT_QUOTES, 'UTF-8'),
+                'format' => html_entity_decode(get_woocommerce_price_format(), ENT_QUOTES, 'UTF-8'),
+                'decimals' => wc_get_price_decimals(),
+                'decimalSeparator' => wc_get_price_decimal_separator(),
+                'thousandSeparator' => wc_get_price_thousand_separator(),
+            ],
             'sessionKey' => hash('sha256', ($session ?? '') . ':' . get_current_user_id()),
             'i18n' => self::labels(),
         ]);
@@ -94,6 +103,11 @@ final class EditorSurface
             'loading' => __('Preparando o editor…', 'petshop-core'),
             'uploading' => __('Enviando imagens e gerando arquivos…', 'petshop-core'),
             'lowResolution' => __('Uma imagem tem resolução abaixo do DPI recomendado. Reduza seu tamanho na arte ou envie uma imagem maior.', 'petshop-core'),
+            /* translators: %s: uploaded image file name. */
+            'lowResolutionNamed' => __('A imagem “%s” tem resolução abaixo do DPI recomendado. Reduza seu tamanho na arte ou envie uma imagem maior.', 'petshop-core'),
+            'resetDone' => __('Arte apagada. Use Desfazer para recuperar.', 'petshop-core'),
+            'panMode' => __('Mover vista ativo: arraste para deslocar a área. Toque em Mover vista de novo para editar os objetos.', 'petshop-core'),
+            'dropHere' => __('Solte as imagens para adicioná-las à arte.', 'petshop-core'),
             'safetyWarning' => __('Um texto atravessa a margem de segurança e pode sair no corte.', 'petshop-core'),
             'outsideWarning' => __('Parte de um texto fica fora da área de impressão e será cortada.', 'petshop-core'),
             'ready' => __('Confira a prévia antes de adicionar ao carrinho.', 'petshop-core'),

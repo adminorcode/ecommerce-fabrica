@@ -11,6 +11,8 @@
     var state = { canvas: null, printArea: null, productionArea: null, safetyArea: null, guides: [], maskImage: null, safetySample: null, cutSample: null,
         assets: {}, history: [], historyIndex: -1, restoring: false, busy: true, selectedId: null, confirmed: null,
         panel: '', view: { width: CANVAS_SIZE, height: CANVAS_SIZE }, baseViewport: [1,0,0,1,0,0], zoom: 1, pan: false, dragging: null, saveTimer: null, pendingSave: false, draftRevision: 0, db: null, requestId: null };
+    // Same fixed geometry as the template's lock action; aria-pressed switches open/closed.
+    var LOCK_ICON = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="5" y="10" width="14" height="11" rx="2"/><path class="pe-lock-closed" d="M8 10V7a4 4 0 0 1 8 0v3"/><path class="pe-lock-open" d="M8 10V7a4 4 0 0 1 7.5-2"/></svg>';
     var draftKey = config.sessionKey + ':' + product.productId;
     var configKey = JSON.stringify( [product.widthMm, product.heightMm, product.dpi, product.bleedMm, product.safeMarginMm, product.maskUrl, product.mockupUrl] );
     function uuid() {
@@ -72,12 +74,19 @@
                 Promise.resolve().then( actions[action.dataset.action] ).catch( function ( error ) { announce( error.message || text.error ); setBusy( false ); } );
             }
         } );
-        $( '[data-upload]' ).addEventListener( 'change', async function ( event ) {
-            setBusy( true );
-            try { for ( var file of Array.from( event.target.files ) ) { await addImage( file ); } }
-            catch ( error ) { announce( error.message || text.invalidFile ); }
-            finally { event.target.value = ''; setBusy( false ); }
+        $( '[data-upload]' ).addEventListener( 'change', function ( event ) { addFiles( Array.from( event.target.files ) ).finally( function () { event.target.value = ''; } ); } );
+        [ $( '[data-dropzone]' ), dom.stage ].forEach( function ( zone ) {
+            zone.addEventListener( 'dragover', function ( event ) {
+                if ( !product.allowImage || state.busy || !Array.from( event.dataTransfer.types ).includes( 'Files' ) ) { return; }
+                event.preventDefault(); event.dataTransfer.dropEffect = 'copy'; zone.classList.add( 'pe-dragover' ); announce( text.dropHere );
+            } );
+            zone.addEventListener( 'dragleave', function () { zone.classList.remove( 'pe-dragover' ); } );
+            zone.addEventListener( 'drop', function ( event ) {
+                zone.classList.remove( 'pe-dragover' ); if ( !product.allowImage || state.busy || !event.dataTransfer.files.length ) { return; }
+                event.preventDefault(); announce( '' ); addFiles( Array.from( event.dataTransfer.files ) );
+            } );
         } );
+        $( '[data-quantity]' ).addEventListener( 'input', renderReviewSummary );
         // `input` previews on the canvas while typing; `change` records one history step.
         $$( '[data-prop]' ).forEach( function ( input ) {
             input.addEventListener( 'input', function () { changeProperty( input, true ); } );
@@ -142,6 +151,12 @@
         } }, { passive: false } );
         dom.stage.addEventListener( 'touchend', function () { pinch = null; } );
     }
+    async function addFiles( files ) {
+        if ( !files.length ) { return; } setBusy( true );
+        try { for ( var file of files ) { await addImage( file ); } }
+        catch ( error ) { announce( error.message || text.invalidFile ); }
+        finally { setBusy( false ); }
+    }
     function fitStage() {
         if ( ! state.canvas || ! dom.stage.clientWidth || $( '[data-workspace]' ).hidden ) { return; }
         var view = state.view, scale = Math.min( ( dom.stage.clientWidth - 16 ) / view.width, ( dom.stage.clientHeight - 16 ) / view.height, 1 );
@@ -197,7 +212,7 @@
             select.type = lock.type = 'button'; select.disabled = lock.disabled = state.busy; label.className = 'pe-layer-name'; label.textContent = isText(item) ? item.text : text.image + ' ' + state.assets[item.assetId].name;
             select.setAttribute('aria-label', text.select + ': ' + label.textContent); select.setAttribute('aria-pressed', String(item.editorId === state.selectedId)); select.appendChild(label);
             select.addEventListener('click', function () { if (!state.busy) { selectObject(item); } });
-            lock.textContent = item.editorLocked ? '●' : '○'; lock.setAttribute('aria-label', item.editorLocked ? text.unlock : text.lock); lock.setAttribute('aria-pressed', String(!!item.editorLocked));
+            lock.className = 'pe-icon-button'; lock.innerHTML = LOCK_ICON; lock.setAttribute('aria-label', item.editorLocked ? text.unlock : text.lock); lock.setAttribute('aria-pressed', String(!!item.editorLocked));
             lock.addEventListener('click', function () { if(state.busy) { return; } lockObject(item, !item.editorLocked); selectObject(item); commit(); }); li.append(select, lock); list.appendChild(li);
         } );
     }
@@ -288,24 +303,40 @@
     function updateButtons() {
         button('undo').disabled = state.busy || state.historyIndex <= 0; button('redo').disabled = state.busy || state.historyIndex >= state.history.length - 1;
         button('review').disabled = state.busy || !artObjects().length; button('cart').disabled = state.busy || !state.confirmed;
+        button('reset').disabled = state.busy || !artObjects().length; $('[data-empty]').hidden = !!artObjects().length;
     }
     async function historyMove( delta ) {
         if ( state.busy ) { return; } var next = state.historyIndex + delta; if ( next < 0 || next >= state.history.length ) { return; } setBusy(true);
         try { await restoreDocument(JSON.parse(state.history[next])); state.historyIndex = next; state.confirmed = null; state.requestId = null; refresh(); queueSave(); } finally { setBusy(false); }
     }
     function renderWarnings() {
-        var low = artObjects().some(function (item) {
+        dom.warnings.textContent = currentWarnings().join(' ');
+    }
+    function currentWarnings() {
+        var low = artObjects().filter(function (item) {
             if ( item.type !== 'image' ) { return false; } var asset = state.assets[item.assetId];
             return asset.width < item.getScaledWidth() / state.printArea.width * product.widthMm / 25.4 * product.dpi || asset.height < item.getScaledHeight() / state.printArea.height * product.heightMm / 25.4 * product.dpi;
-        });
+        }).map(function (item) { return state.assets[item.assetId].name; });
         var outside = textLeavesCut();
-        dom.warnings.textContent = [low ? text.lowResolution : '', outside ? text.outsideWarning : '', !outside && textLeavesSafety() ? text.safetyWarning : ''].filter(Boolean).join(' ');
+        return Array.from(new Set(low)).map(function (name) { return text.lowResolutionNamed.replace('%s', name); })
+            .concat(outside ? [text.outsideWarning] : [], !outside && textLeavesSafety() ? [text.safetyWarning] : []);
+    }
+    function formatPrice( value ) {
+        var c = config.currency, fixed = value.toFixed(c.decimals).split('.');
+        var amount = fixed[0].replace(/\B(?=(\d{3})+(?!\d))/g, c.thousandSeparator) + (c.decimals > 0 ? c.decimalSeparator + fixed[1] : '');
+        return c.format.replace('%1$s', c.symbol).replace('%2$s', amount);
+    }
+    function renderReviewSummary() {
+        var quantity = Math.max(1, parseInt($('[data-quantity]').value, 10) || 1), warnings = currentWarnings(), box = $('[data-review-warnings]');
+        $('[data-review-quantity]').textContent = String(quantity); $('[data-review-total]').textContent = formatPrice(config.price * quantity);
+        box.querySelector('ul').replaceChildren.apply(box.querySelector('ul'), warnings.map(function (message) { var li = document.createElement('li'); li.textContent = message; return li; }));
+        box.hidden = !warnings.length;
     }
     function setZoom( value ) { if(state.busy) { return; } state.zoom = Math.max(.5, Math.min(4, value)); state.canvas.zoomToPoint(new fabric.Point(state.view.width / 2, state.view.height / 2), state.zoom); $('[data-zoom]').textContent = Math.round(state.zoom * 100) + '%'; }
     function setBusy( value ) {
         state.busy = value; state.dragging = null; dom.root.setAttribute('aria-busy', String(value)); if ( state.canvas ) { state.canvas.skipTargetFind = value || state.pan; }
         button('edit').disabled = value; $('[data-quantity]').disabled = value;
-        $$('.pe-tools button, .pe-panel button, .pe-panel input, .pe-panel textarea, .pe-panel select, .pe-canvas-tools button, .pe-selection-tools button').forEach(function (input) { input.disabled = value; });
+        $$('.pe-tools button, .pe-panel button, .pe-panel input, .pe-panel textarea, .pe-panel select, .pe-canvas-tools button, .pe-selection-tools button, .pe-empty button').forEach(function (input) { input.disabled = value; });
         if ( !value ) { button('addText').disabled = !product.allowText; $('[data-upload]').disabled = !product.allowImage; syncProperties(); } updateButtons();
     }
     async function request( payload ) {
@@ -335,7 +366,7 @@
             finally { state.canvas.setDimensions({ width: state.view.width, height: state.view.height }, { backstoreOnly: true }); state.canvas.setViewportTransform(viewport); fitStage(); }
             var payload = form(config.draftAction); state.requestId = state.requestId || uuid();
             payload.append('design', json); payload.append('preview', artifacts[0]); payload.append('production', artifacts[1]); payload.append('uploads', JSON.stringify(uploads)); payload.append('request_id', state.requestId);
-            state.confirmed = await request(payload); $('[data-review-image]').src = artifacts[0]; $('[data-workspace]').hidden = true; $('[data-review]').hidden = false;
+            state.confirmed = await request(payload); renderReviewSummary(); $('[data-review-image]').src = artifacts[0]; $('[data-workspace]').hidden = true; $('[data-review]').hidden = false;
             button('review').hidden = true; button('cart').hidden = false; $('[data-review]').focus(); announce(text.ready);
         } finally { setBusy(false); }
     }
@@ -364,10 +395,13 @@
             try { await restoreDocument(design); selectObject(artObjects().find(function (object) { return object.editorId === copy.id; })); commit(); } finally { setBusy(false); }
         },
         undo: function () { return historyMove(-1); }, redo: function () { return historyMove(1); },
-        reset: function () { if ( !state.busy && window.confirm(text.reset) ) { state.canvas.discardActiveObject(); artObjects().forEach(function (item) { state.canvas.remove(item); }); state.selectedId = null; commit(); } },
+        // Undoable, so no blocking confirmation: the status tells how to recover.
+        reset: function () { if ( state.busy || !artObjects().length ) { return; } state.canvas.discardActiveObject(); artObjects().forEach(function (item) { state.canvas.remove(item); }); state.selectedId = null; commit(); announce(text.resetDone); },
+        emptyText: function () { openPanel('text'); addText(); },
+        emptyImage: function () { openPanel('images'); $('[data-upload]').click(); },
         zoomIn: function () { setZoom(state.zoom * 1.2); }, zoomOut: function () { setZoom(state.zoom / 1.2); },
         fit: function () { state.canvas.setViewportTransform(state.baseViewport.slice()); state.zoom = 1; $('[data-zoom]').textContent = '100%'; fitStage(); },
-        pan: function () { state.pan = !state.pan; state.canvas.skipTargetFind = state.pan; state.canvas.defaultCursor = state.pan ? 'grab' : 'default'; button('pan').setAttribute('aria-pressed', String(state.pan)); },
+        pan: function () { state.pan = !state.pan; state.canvas.skipTargetFind = state.pan; state.canvas.defaultCursor = state.pan ? 'grab' : 'default'; button('pan').setAttribute('aria-pressed', String(state.pan)); dom.stage.classList.toggle('pe-panning', state.pan); if ( state.pan ) { state.canvas.discardActiveObject(); state.selectedId = null; syncProperties(); renderLayers(); state.canvas.requestRenderAll(); } announce(state.pan ? text.panMode : ''); },
         review: review, cart: addToCart,
         edit: function () { $('[data-review]').hidden = true; $('[data-workspace]').hidden = false; button('review').hidden = false; button('cart').hidden = true; announce(''); fitStage(); button('review').focus(); }
     };
@@ -478,11 +512,14 @@
         finally { clips.forEach(function(entry) { entry[0].clipPath = entry[1]; entry[0].dirty = true; }); setArtVisible(true); canvas.backgroundImage = bg; canvas.overlayImage = overlay; canvas.backgroundColor = color; showGuides(); canvas.requestRenderAll(); }
     }
     function maskGuide(source, area, color) {
-        var mask = document.createElement('canvas'); mask.width = 512; mask.height = Math.max(1, Math.round(512 * area.height / area.width));
-        mask.getContext('2d').drawImage(source, 0, 0, mask.width, mask.height);
+        // Padding keeps the outline of shape edges that touch the mask boundary (the bandana's top edge).
+        var pad = 4, innerW = 512, innerH = Math.max(1, Math.round(512 * area.height / area.width));
+        var mask = document.createElement('canvas'); mask.width = innerW + 2 * pad; mask.height = innerH + 2 * pad;
+        mask.getContext('2d').drawImage(source, pad, pad, innerW, innerH);
         var outline = dilateAlpha(mask, 2), context = outline.getContext('2d'); context.globalCompositeOperation = 'destination-out'; context.drawImage(mask, 0, 0);
         context.globalCompositeOperation = 'source-in'; context.fillStyle = color; context.fillRect(0, 0, outline.width, outline.height);
-        var guide = new fabric.Image(outline, { left: area.left, top: area.top, scaleX: area.width / outline.width, scaleY: area.height / outline.height, selectable: false, evented: false, excludeFromExport: true }); guide.petshopGuide = true; return guide;
+        var scaleX = area.width / innerW, scaleY = area.height / innerH;
+        var guide = new fabric.Image(outline, { left: area.left - pad * scaleX, top: area.top - pad * scaleY, scaleX: scaleX, scaleY: scaleY, selectable: false, evented: false, excludeFromExport: true }); guide.petshopGuide = true; return guide;
     }
     function exportPreview() {
         var layers = cleanRaster(function(canvas) {
