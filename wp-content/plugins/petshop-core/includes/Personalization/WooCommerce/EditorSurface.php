@@ -95,7 +95,6 @@ final class EditorSurface
     {
         return [
             'empty' => __('Adicione texto ou imagem para começar.', 'petshop-core'),
-            'newText' => __('Seu texto', 'petshop-core'),
             'text' => __('Texto', 'petshop-core'), 'image' => __('Imagem', 'petshop-core'),
             'select' => __('Selecionar camada', 'petshop-core'),
             'lock' => __('Bloquear camada', 'petshop-core'), 'unlock' => __('Desbloquear camada', 'petshop-core'),

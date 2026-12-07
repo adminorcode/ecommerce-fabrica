@@ -23,6 +23,8 @@
     }
     function announce( value ) { dom.status.textContent = value || ''; }
     function artObjects() { return state.canvas.getObjects().filter( function ( item ) { return ! item.petshopGuide; } ); }
+    // Objects that print: an empty text box stays editable but is left out of the art.
+    function printableObjects() { return artObjects().filter( function ( item ) { return !isText(item) || item.text.trim() !== ''; } ); }
     function selected() { return artObjects().find( function ( item ) { return item.editorId === state.selectedId; } ) || null; }
     function isText( item ) { return item && item.type !== 'image'; }
     function raiseGuides() { state.guides.forEach( function ( item ) { state.canvas.bringToFront( item ); } ); }
@@ -211,7 +213,7 @@
         var list = $('[data-layers]'); list.replaceChildren();
         artObjects().slice().reverse().forEach( function ( item ) {
             var li = document.createElement('li'), select = document.createElement('button'), label = document.createElement('span'), lock = document.createElement('button');
-            select.type = lock.type = 'button'; select.disabled = lock.disabled = state.busy; label.className = 'pe-layer-name'; label.textContent = isText(item) ? item.text : text.image + ' ' + state.assets[item.assetId].name;
+            select.type = lock.type = 'button'; select.disabled = lock.disabled = state.busy; label.className = 'pe-layer-name'; label.textContent = isText(item) ? (item.text.trim() || text.text) : text.image + ' ' + state.assets[item.assetId].name;
             select.setAttribute('aria-label', text.select + ': ' + label.textContent); select.setAttribute('aria-pressed', String(item.editorId === state.selectedId)); select.appendChild(label);
             select.addEventListener('click', function () { if (!state.busy) { selectObject(item); } });
             lock.className = 'pe-icon-button'; lock.innerHTML = LOCK_ICON; lock.setAttribute('aria-label', item.editorLocked ? text.unlock : text.lock); lock.setAttribute('aria-pressed', String(!!item.editorLocked));
@@ -236,7 +238,7 @@
     function apply( callback, live ) {
         if ( !live ) { mutate( callback ); return; }
         var item = selected(); if ( !item || item.editorLocked || state.busy ) { return; }
-        callback( item ); item.setCoords(); state.canvas.requestRenderAll(); renderWarnings();
+        callback( item ); item.setCoords(); state.canvas.requestRenderAll(); renderWarnings(); renderLayers(); updateButtons();
     }
     function decorate( item, id, locked ) {
         item.editorId = id || uuid(); item.set({ originX: 'center', originY: 'center', cornerSize: 14, transparentCorners: false, cornerColor: '#17676a', borderColor: '#17676a', lockScalingFlip: true, lockUniScaling: true, minScaleLimit: 0.01 });
@@ -246,7 +248,8 @@
     }
     function addText() {
         if ( !product.allowText || state.busy ) { return; } var a = state.printArea;
-        var item = decorate( new fabric.Textbox(text.newText, { width: a.width * .65, fontFamily: product.fonts[0], fill: '#17676a', fontSize: a.height * .11, textAlign: 'center', left: a.left + a.width / 2, top: a.top + a.height / 2 }) );
+        // New boxes start empty: the buyer types the text in the panel.
+        var item = decorate( new fabric.Textbox('', { width: a.width * .65, fontFamily: product.fonts[0], fill: '#17676a', fontSize: a.height * .11, textAlign: 'center', left: a.left + a.width / 2, top: a.top + a.height / 2 }) );
         state.canvas.add(item); selectObject(item); commit(); openPanel('text'); $('[data-prop="text"]').focus(); $('[data-prop="text"]').select();
     }
     async function addImage( file ) {
@@ -304,7 +307,7 @@
     }
     function updateButtons() {
         button('undo').disabled = state.busy || state.historyIndex <= 0; button('redo').disabled = state.busy || state.historyIndex >= state.history.length - 1;
-        button('review').disabled = state.busy || !artObjects().length; button('cart').disabled = state.busy || !state.confirmed;
+        button('review').disabled = state.busy || !printableObjects().length; button('cart').disabled = state.busy || !state.confirmed;
         button('reset').disabled = state.busy || !artObjects().length; $('[data-empty]').hidden = !!artObjects().length;
     }
     async function historyMove( delta ) {
@@ -365,7 +368,8 @@
     }
     function form( action ) { var data = new FormData(); data.append('action', action); data.append('nonce', config.nonce); data.append('product_id', product.productId); return data; }
     async function review() {
-        if ( state.busy || !artObjects().length ) { return; } var design = designPayload(), json = JSON.stringify(design);
+        if ( state.busy || !printableObjects().length ) { return; } var design = designPayload();
+        design.objects = design.objects.filter(function (item) { return item.type !== 'text' || item.text.trim() !== ''; }); var json = JSON.stringify(design);
         if ( product.productionWidthPx * product.productionHeightPx > product.maxMegapixels * 1000000 ) { throw new Error(text.limit); }
         if ( new Blob([json]).size > product.maxDesignBytes ) { throw new Error(text.limit); }
         setBusy(true); announce(text.uploading); state.canvas.discardActiveObject();
