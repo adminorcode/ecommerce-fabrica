@@ -101,11 +101,14 @@ body.petshop-editor-page { margin: 0; background: var(--color-surface-soft, #e6e
     .pe-session { text-align: left; min-height: 16px; }
     .pe-workspace, .pe-workspace:has(.pe-panel:not([hidden])) { display: flex; flex-direction: column; padding-bottom: 60px; }
     .pe-stage-section { order: 0; padding: 8px 12px 12px; }
-    .pe-stage { height: clamp(260px, 44dvh, 500px); flex: none; }
+    .pe-stage { height: clamp(200px, calc((100vw - 24px) / var(--pe-view-ratio, 1) + 16px), 44dvh); min-height: 0; flex: none; }
+    /* With a tool sheet open the purchase bar keeps only quantity and CTA, so the art stays visible above the sheet. */
+    .pe:has(.pe-panel:not([hidden])) .pe-product-summary { display: none; }
+    .pe-workspace:has(.pe-panel:not([hidden])) { padding-bottom: calc(min(38dvh, 380px) + 76px + var(--pe-footer-height, 96px)); }
     .pe-tools { order: 1; flex-direction: row; justify-content: center; border-right: 0; border-top: 1px solid var(--pe-border); gap: 16px; padding: 8px; position: fixed; left: 0; right: 0; bottom: var(--pe-footer-height, 132px); z-index: 6; }
     .pe-tools button { flex: 1; max-width: 160px; flex-direction: row; padding: 8px; }
     .pe-tools button > span { font-size: 20px; }
-    .pe-panel { position: fixed; left: 12px; right: 12px; bottom: calc(var(--pe-footer-height, 132px) + 60px); z-index: 7; max-height: min(48dvh, 440px); border: 1px solid var(--pe-border); border-radius: var(--radius-md, 16px); padding: 16px; box-shadow: var(--shadow-card, 0 8px 24px rgb(55 52 53 / 12%)); }
+    .pe-panel { position: fixed; left: 12px; right: 12px; bottom: calc(var(--pe-footer-height, 132px) + 60px); z-index: 7; max-height: min(38dvh, 380px); border: 1px solid var(--pe-border); border-radius: var(--radius-md, 16px); padding: 16px; box-shadow: var(--shadow-card, 0 8px 24px rgb(55 52 53 / 12%)); }
     .pe-panel-heading { position: sticky; top: -16px; padding-top: 8px; z-index: 1; background: var(--color-surface, #fff); }
     .pe-footer { padding: 12px; flex-wrap: wrap; gap: 8px; }
     .pe-product-summary { width: 100%; justify-content: space-between; font-size: 12px; }

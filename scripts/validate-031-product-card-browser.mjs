@@ -288,7 +288,8 @@ const verifyPersonalizable = async (page) => {
   const addRequests = [];
   page.on('request', (request) => addRequests.push(...addOperations(request)));
   await Promise.all([
-    page.waitForURL((url) => url.searchParams.get('petshop_personalize') === '1', { timeout: 20000 }),
+    // Plan 012 redirects the legacy flag to the dedicated editor route; accept either landing.
+    page.waitForURL((url) => url.searchParams.get('petshop_personalize') === '1' || /^\/personalize\/editor\/\d+\/?$/.test(url.pathname), { timeout: 20000 }),
     product.locator('[data-petshop-personalizable], a[href*="petshop_personalize=1"]').first().click(),
   ]);
   const editor = page.locator('[data-petshop-personalizer]');

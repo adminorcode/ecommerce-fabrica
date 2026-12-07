@@ -95,6 +95,7 @@ final class EditorSurface
             'uploading' => __('Enviando imagens e gerando arquivos…', 'petshop-core'),
             'lowResolution' => __('Uma imagem tem resolução abaixo do DPI recomendado. Reduza seu tamanho na arte ou envie uma imagem maior.', 'petshop-core'),
             'safetyWarning' => __('Um texto atravessa a margem de segurança e pode sair no corte.', 'petshop-core'),
+            'outsideWarning' => __('Parte de um texto fica fora da área de impressão e será cortada.', 'petshop-core'),
             'ready' => __('Confira a prévia antes de adicionar ao carrinho.', 'petshop-core'),
             'colorError' => __('Use uma cor no formato #RRGGBB.', 'petshop-core'),
             'reset' => __('Apagar a composição e começar novamente?', 'petshop-core'),

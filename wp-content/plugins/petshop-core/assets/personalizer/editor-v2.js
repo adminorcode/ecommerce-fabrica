@@ -3,14 +3,14 @@
     'use strict';
     var config = window.petshopPersonalizerConfig;
     if ( ! config || ! window.fabric ) { return; }
-    var product = config.product, text = config.i18n, CANVAS_SIZE = 720, PRINT_AREA_RATIO = 0.76;
+    var product = config.product, text = config.i18n, CANVAS_SIZE = 720, PRINT_AREA_RATIO = 0.76, VIEW_MARGIN = 1.4;
     var $ = function ( selector ) { return document.querySelector( selector ); };
     var $$ = function ( selector ) { return Array.from( document.querySelectorAll( selector ) ); };
     var button = function ( action ) { return $( '[data-action="' + action + '"]' ); };
     var dom = {};
-    var state = { canvas: null, printArea: null, productionArea: null, safetyArea: null, guides: [], maskImage: null, safetySample: null,
+    var state = { canvas: null, printArea: null, productionArea: null, safetyArea: null, guides: [], maskImage: null, safetySample: null, cutSample: null,
         assets: {}, history: [], historyIndex: -1, restoring: false, busy: true, selectedId: null, confirmed: null,
-        panel: '', zoom: 1, pan: false, dragging: null, saveTimer: null, pendingSave: false, draftRevision: 0, db: null, requestId: null };
+        panel: '', view: { width: CANVAS_SIZE, height: CANVAS_SIZE }, baseViewport: [1,0,0,1,0,0], zoom: 1, pan: false, dragging: null, saveTimer: null, pendingSave: false, draftRevision: 0, db: null, requestId: null };
     var draftKey = config.sessionKey + ':' + product.productId;
     var configKey = JSON.stringify( [product.widthMm, product.heightMm, product.dpi, product.bleedMm, product.safeMarginMm, product.maskUrl, product.mockupUrl] );
     function uuid() {
@@ -38,14 +38,14 @@
         state.canvas.upperCanvasEl.setAttribute( 'aria-hidden', 'true' );
         var ratio = totalWidthMm() / totalHeightMm(), areaW = CANVAS_SIZE * PRINT_AREA_RATIO, areaH = areaW / ratio;
         if ( areaH > CANVAS_SIZE * PRINT_AREA_RATIO ) { areaH = CANVAS_SIZE * PRINT_AREA_RATIO; areaW = areaH * ratio; }
-        layoutAreas( areaW, areaH );
+        layoutAreas( areaW, areaH ); setupView();
         if ( product.mockupUrl ) {
             var bg = new fabric.Image( await loadImage( product.mockupUrl ) );
             var scale = Math.min( CANVAS_SIZE / bg.width, CANVAS_SIZE / bg.height );
             bg.set( { originX: 'center', originY: 'center', left: CANVAS_SIZE / 2, top: CANVAS_SIZE / 2, scaleX: scale, scaleY: scale } );
             state.canvas.setBackgroundImage( bg, state.canvas.renderAll.bind( state.canvas ) );
         }
-        if ( product.maskUrl ) { state.maskImage = await loadImage( product.maskUrl ); state.safetySample = buildSafetySample( state.maskImage ); }
+        if ( product.maskUrl ) { state.maskImage = await loadImage( product.maskUrl ); state.safetySample = buildSafetySample( state.maskImage, product.safeMarginMm || 0 ); state.cutSample = buildSafetySample( state.maskImage, 0 ); }
         if ( product.bleedMm > 0 ) { state.guides.push( makeGuide( state.productionArea, '#a86618', 1.5 ) ); }
         if ( state.maskImage ) { state.guides.push(maskGuide(state.maskImage, state.printArea, '#17676a')); }
         else { state.guides.push.apply( state.guides, contrastGuide( state.printArea ) ); }
@@ -78,26 +78,38 @@
             catch ( error ) { announce( error.message || text.invalidFile ); }
             finally { event.target.value = ''; setBusy( false ); }
         } );
-        $$( '[data-prop]' ).forEach( function ( input ) { input.addEventListener( 'change', function () { changeProperty( input ); } ); } );
-        $( '[data-hex]' ).addEventListener( 'change', function ( event ) {
-            if ( ! /^#[a-f0-9]{6}$/i.test( event.target.value ) ) { event.target.setCustomValidity( text.colorError ); event.target.reportValidity(); return; }
-            event.target.setCustomValidity( '' ); mutate( function ( item ) { item.set( 'fill', event.target.value ); } );
+        // `input` previews on the canvas while typing; `change` records one history step.
+        $$( '[data-prop]' ).forEach( function ( input ) {
+            input.addEventListener( 'input', function () { changeProperty( input, true ); } );
+            input.addEventListener( 'change', function () { changeProperty( input, false ); } );
         } );
-        $( '[data-width]' ).addEventListener( 'change', function ( event ) {
+        var hexChange = function ( live ) { return function ( event ) {
+            if ( ! /^#[a-f0-9]{6}$/i.test( event.target.value ) ) { if ( !live ) { event.target.setCustomValidity( text.colorError ); event.target.reportValidity(); } return; }
+            event.target.setCustomValidity( '' ); apply( function ( item ) { item.set( 'fill', event.target.value ); }, live );
+        }; };
+        $( '[data-hex]' ).addEventListener( 'input', hexChange( true ) ); $( '[data-hex]' ).addEventListener( 'change', hexChange( false ) );
+        var widthChange = function ( live ) { return function ( event ) {
             var value = Number( event.target.value );
-            if ( ! Number.isFinite( value ) || value <= 0 || value > product.widthMm * 20 ) { syncProperties(); return; }
-            mutate( function ( item ) { item.scale( value / product.widthMm * state.printArea.width / item.width ); } );
-        } );
+            if ( event.target.value === '' || ! Number.isFinite( value ) || value <= 0 || value > product.widthMm * 20 ) { if ( !live ) { syncProperties(); } return; }
+            apply( function ( item ) { item.scale( value / product.widthMm * state.printArea.width / item.width ); }, live );
+        }; };
+        $( '[data-width]' ).addEventListener( 'input', widthChange( true ) ); $( '[data-width]' ).addEventListener( 'change', widthChange( false ) );
+        var fontSizeChange = function ( live ) { return function ( event ) {
+            var value = Number( event.target.value ), item = selected();
+            if ( !item || event.target.value === '' || !event.target.checkValidity() ) { if ( !live ) { event.target.reportValidity(); syncProperties(); } return; }
+            apply( function ( target ) { target.set( 'fontSize', value / product.heightMm * state.printArea.height / target.scaleY ); }, live );
+        }; };
+        $( '[data-font-size]' ).addEventListener( 'input', fontSizeChange( true ) ); $( '[data-font-size]' ).addEventListener( 'change', fontSizeChange( false ) );
         state.canvas.on( 'selection:created', onSelection ); state.canvas.on( 'selection:updated', onSelection );
         state.canvas.on( 'selection:cleared', function () { state.selectedId = null; syncProperties(); renderLayers(); } );
         state.canvas.on( 'object:modified', function () { commit(); } );
         state.canvas.on( 'text:editing:exited', function () { commit(); } );
-        state.canvas.on( 'object:scaling', renderWarnings );
+        ['object:scaling', 'object:moving', 'object:rotating', 'text:changed'].forEach( function ( name ) { state.canvas.on( name, renderWarnings ); } );
         state.canvas.on( 'mouse:down', function ( event ) { if ( state.pan && !state.busy ) { state.dragging = fabric.util.getPointer(event.e); } } );
         state.canvas.on( 'mouse:move', function ( event ) {
             if ( ! state.dragging || state.busy ) { return; }
             var point = fabric.util.getPointer(event.e), rect = state.canvas.upperCanvasEl.getBoundingClientRect();
-            state.canvas.relativePan( new fabric.Point( ( point.x - state.dragging.x ) * CANVAS_SIZE / rect.width, ( point.y - state.dragging.y ) * CANVAS_SIZE / rect.height ) );
+            state.canvas.relativePan( new fabric.Point( ( point.x - state.dragging.x ) * state.view.width / rect.width, ( point.y - state.dragging.y ) * state.view.height / rect.height ) );
             state.dragging = point;
         } );
         state.canvas.on( 'mouse:up', function () { state.dragging = null; } );
@@ -126,14 +138,24 @@
         dom.stage.addEventListener( 'touchstart', function ( e ) { if ( !state.busy && e.touches.length === 2 ) { pinch = pair(e); e.preventDefault(); } }, { passive: false } );
         dom.stage.addEventListener( 'touchmove', function ( e ) { if ( !state.busy && e.touches.length === 2 && pinch ) {
             e.preventDefault(); var next = pair(e), rect = state.canvas.upperCanvasEl.getBoundingClientRect();
-            setZoom( state.zoom * next.distance / pinch.distance ); state.canvas.relativePan( new fabric.Point( (next.x - pinch.x) * CANVAS_SIZE / rect.width, (next.y - pinch.y) * CANVAS_SIZE / rect.height ) ); pinch = next;
+            setZoom( state.zoom * next.distance / pinch.distance ); state.canvas.relativePan( new fabric.Point( (next.x - pinch.x) * state.view.width / rect.width, (next.y - pinch.y) * state.view.height / rect.height ) ); pinch = next;
         } }, { passive: false } );
         dom.stage.addEventListener( 'touchend', function () { pinch = null; } );
     }
     function fitStage() {
         if ( ! state.canvas || ! dom.stage.clientWidth || $( '[data-workspace]' ).hidden ) { return; }
-        var size = Math.max( 180, Math.min( dom.stage.clientWidth - 16, dom.stage.clientHeight - 16, CANVAS_SIZE ) );
-        state.canvas.setDimensions( { width: size + 'px', height: size + 'px' }, { cssOnly: true } ); state.canvas.calcOffset(); state.canvas.requestRenderAll();
+        var view = state.view, scale = Math.min( ( dom.stage.clientWidth - 16 ) / view.width, ( dom.stage.clientHeight - 16 ) / view.height, 1 );
+        scale = Math.max( scale, 180 / Math.max( view.width, view.height ) );
+        state.canvas.setDimensions( { width: Math.round( view.width * scale ) + 'px', height: Math.round( view.height * scale ) + 'px' }, { cssOnly: true } ); state.canvas.calcOffset(); state.canvas.requestRenderAll();
+    }
+    /** Crops the visible canvas to the product band; the document (and mockup contract) stays square. */
+    function setupView() {
+        var area = state.productionArea;
+        var width = Math.min( CANVAS_SIZE, Math.round( Math.max( area.width * VIEW_MARGIN, CANVAS_SIZE / 2 ) ) );
+        var height = Math.min( CANVAS_SIZE, Math.round( Math.max( area.height * VIEW_MARGIN, CANVAS_SIZE / 2 ) ) );
+        state.view = { width: width, height: height }; state.baseViewport = [1, 0, 0, 1, -( CANVAS_SIZE - width ) / 2, -( CANVAS_SIZE - height ) / 2];
+        state.canvas.setDimensions( { width: width, height: height }, { backstoreOnly: true } ); state.canvas.setViewportTransform( state.baseViewport.slice() );
+        dom.root.style.setProperty( '--pe-view-ratio', String( width / height ) );
     }
     function openPanel( name ) {
         state.panel = name; dom.panel.hidden = ! name;
@@ -142,6 +164,7 @@
         if ( name ) { $( '[data-panel-title]' ).textContent = $( '[data-panel="' + name + '"]' ).lastChild.textContent; }
         syncProperties();
         fitStage();
+        if ( name && window.matchMedia( '(max-width: 1023px)' ).matches ) { window.requestAnimationFrame( function () { dom.stage.scrollIntoView( { block: 'start' } ); } ); }
     }
     function onSelection( event ) {
         var item = event.selected && event.selected[0]; if ( state.busy || ! item || item.petshopGuide ) { return; }
@@ -153,8 +176,13 @@
         button('editSelection').disabled = state.busy || !item;
         $( '[data-properties]' ).hidden = ! item; if ( ! item ) { return; }
         $( '[data-text-properties]' ).hidden = ! isText( item );
-        $$( '[data-prop]' ).forEach( function ( input ) { input.disabled = !! item.editorLocked; if (isText(item) || !input.closest('[data-text-properties]')) { input.value = item.get( input.dataset.prop ); } } );
+        $$( '[data-prop]' ).forEach( function ( input ) {
+            input.disabled = !! item.editorLocked; if ( !isText(item) && input.closest('[data-text-properties]') ) { return; }
+            var value = item.get( input.dataset.prop ); input.value = input.dataset.prop === 'angle' ? Math.round( value ) : value;
+        } );
         $( '[data-hex]' ).value = isText( item ) ? item.fill : '#17676a'; $( '[data-hex]' ).disabled = !! item.editorLocked;
+        $( '[data-font-size]' ).disabled = !! item.editorLocked;
+        if ( isText( item ) ) { $( '[data-font-size]' ).value = ( item.fontSize * item.scaleY / state.printArea.height * product.heightMm ).toFixed(1); }
         $( '[data-width]' ).value = ( item.getScaledWidth() / state.printArea.width * product.widthMm ).toFixed(1); $( '[data-width]' ).disabled = !! item.editorLocked;
         button('bold').setAttribute('aria-pressed', String(item.fontWeight === 'bold')); button('italic').setAttribute('aria-pressed', String(item.fontStyle === 'italic'));
         button('lock').setAttribute('aria-pressed', String(!!item.editorLocked));
@@ -180,12 +208,18 @@
             btn.appendChild(img); btn.addEventListener('click', function () { if(!state.busy) { selectObject(item); } }); list.appendChild(btn);
         } );
     }
-    function changeProperty( input ) {
-        if ( !input.checkValidity() ) { input.reportValidity(); syncProperties(); return; }
+    function changeProperty( input, live ) {
+        if ( !input.checkValidity() || ( input.type === 'number' && input.value === '' ) ) { if ( !live ) { input.reportValidity(); syncProperties(); } return; }
         var value = input.type === 'number' ? Number(input.value) : input.value;
         if ( input.dataset.prop === 'fontFamily' && !product.fonts.includes(value) ) { return; }
-        if ( input.dataset.prop === 'text' && !value.trim() ) { syncProperties(); return; }
-        mutate( function ( item ) { item.set(input.dataset.prop, value); } );
+        if ( input.dataset.prop === 'text' && !value.trim() ) { if ( !live ) { syncProperties(); } return; }
+        apply( function ( item ) { item.set(input.dataset.prop, value); }, live );
+    }
+    /** Live changes only redraw; the matching `change` event commits them to history and the draft. */
+    function apply( callback, live ) {
+        if ( !live ) { mutate( callback ); return; }
+        var item = selected(); if ( !item || item.editorLocked || state.busy ) { return; }
+        callback( item ); item.setCoords(); state.canvas.requestRenderAll(); renderWarnings();
     }
     function decorate( item, id, locked ) {
         item.editorId = id || uuid(); item.set({ originX: 'center', originY: 'center', cornerSize: 14, transparentCorners: false, cornerColor: '#17676a', borderColor: '#17676a', lockScalingFlip: true, lockUniScaling: true, minScaleLimit: 0.01 });
@@ -246,7 +280,11 @@
         }
         refresh();
     }
-    function refresh() { state.canvas.requestRenderAll(); syncProperties(); renderLayers(); renderImages(); renderWarnings(); updateButtons(); }
+    function refresh() {
+        state.canvas.requestRenderAll(); syncProperties(); renderLayers(); renderImages(); renderWarnings(); updateButtons();
+        var empty = !artObjects().length;
+        if ( empty && !dom.status.textContent ) { announce( text.empty ); } else if ( !empty && dom.status.textContent === text.empty ) { announce( '' ); }
+    }
     function updateButtons() {
         button('undo').disabled = state.busy || state.historyIndex <= 0; button('redo').disabled = state.busy || state.historyIndex >= state.history.length - 1;
         button('review').disabled = state.busy || !artObjects().length; button('cart').disabled = state.busy || !state.confirmed;
@@ -260,9 +298,10 @@
             if ( item.type !== 'image' ) { return false; } var asset = state.assets[item.assetId];
             return asset.width < item.getScaledWidth() / state.printArea.width * product.widthMm / 25.4 * product.dpi || asset.height < item.getScaledHeight() / state.printArea.height * product.heightMm / 25.4 * product.dpi;
         });
-        dom.warnings.textContent = [low ? text.lowResolution : '', textLeavesSafety() ? text.safetyWarning : ''].filter(Boolean).join(' ');
+        var outside = textLeavesCut();
+        dom.warnings.textContent = [low ? text.lowResolution : '', outside ? text.outsideWarning : '', !outside && textLeavesSafety() ? text.safetyWarning : ''].filter(Boolean).join(' ');
     }
-    function setZoom( value ) { if(state.busy) { return; } state.zoom = Math.max(.5, Math.min(4, value)); state.canvas.zoomToPoint(new fabric.Point(CANVAS_SIZE / 2, CANVAS_SIZE / 2), state.zoom); $('[data-zoom]').textContent = Math.round(state.zoom * 100) + '%'; }
+    function setZoom( value ) { if(state.busy) { return; } state.zoom = Math.max(.5, Math.min(4, value)); state.canvas.zoomToPoint(new fabric.Point(state.view.width / 2, state.view.height / 2), state.zoom); $('[data-zoom]').textContent = Math.round(state.zoom * 100) + '%'; }
     function setBusy( value ) {
         state.busy = value; state.dragging = null; dom.root.setAttribute('aria-busy', String(value)); if ( state.canvas ) { state.canvas.skipTargetFind = value || state.pan; }
         button('edit').disabled = value; $('[data-quantity]').disabled = value;
@@ -289,8 +328,11 @@
                 if ( !asset.token || asset.tokenExpires < Date.now() ) { var upload = form(config.uploadAction); upload.append('file', asset.blob, asset.name); var result = await request(upload); asset.token = result.token; asset.tokenExpires = Date.now() + 90 * 60000; }
                 uploads[id] = asset.token;
             }
-            var viewport = state.canvas.viewportTransform.slice(), artifacts; state.canvas.setViewportTransform([1,0,0,1,0,0]);
-            try { artifacts = [await exportPreview(), await exportProduction()]; } finally { state.canvas.setViewportTransform(viewport); state.canvas.requestRenderAll(); }
+            // Artifacts are rendered from the full square document; the editor only shows a crop of it.
+            var viewport = state.canvas.viewportTransform.slice(), artifacts;
+            state.canvas.setDimensions({ width: CANVAS_SIZE, height: CANVAS_SIZE }, { backstoreOnly: true }); state.canvas.setViewportTransform([1,0,0,1,0,0]);
+            try { artifacts = [await exportPreview(), await exportProduction()]; }
+            finally { state.canvas.setDimensions({ width: state.view.width, height: state.view.height }, { backstoreOnly: true }); state.canvas.setViewportTransform(viewport); fitStage(); }
             var payload = form(config.draftAction); state.requestId = state.requestId || uuid();
             payload.append('design', json); payload.append('preview', artifacts[0]); payload.append('production', artifacts[1]); payload.append('uploads', JSON.stringify(uploads)); payload.append('request_id', state.requestId);
             state.confirmed = await request(payload); $('[data-review-image]').src = artifacts[0]; $('[data-workspace]').hidden = true; $('[data-review]').hidden = false;
@@ -324,7 +366,7 @@
         undo: function () { return historyMove(-1); }, redo: function () { return historyMove(1); },
         reset: function () { if ( !state.busy && window.confirm(text.reset) ) { state.canvas.discardActiveObject(); artObjects().forEach(function (item) { state.canvas.remove(item); }); state.selectedId = null; commit(); } },
         zoomIn: function () { setZoom(state.zoom * 1.2); }, zoomOut: function () { setZoom(state.zoom / 1.2); },
-        fit: function () { state.canvas.setViewportTransform([1,0,0,1,0,0]); state.zoom = 1; $('[data-zoom]').textContent = '100%'; fitStage(); },
+        fit: function () { state.canvas.setViewportTransform(state.baseViewport.slice()); state.zoom = 1; $('[data-zoom]').textContent = '100%'; fitStage(); },
         pan: function () { state.pan = !state.pan; state.canvas.skipTargetFind = state.pan; state.canvas.defaultCursor = state.pan ? 'grab' : 'default'; button('pan').setAttribute('aria-pressed', String(state.pan)); },
         review: review, cart: addToCart,
         edit: function () { $('[data-review]').hidden = true; $('[data-workspace]').hidden = false; button('review').hidden = false; button('cart').hidden = true; announce(''); fitStage(); button('review').focus(); }
@@ -477,34 +519,49 @@
 			return false;
 		}
 
-		var texts = artObjects().filter( function ( object ) {
-			return object.type === 'i-text' || object.type === 'text' || object.type === 'textbox';
-		} );
-		if ( ! texts.length ) {
-			return false;
-		}
+		return textLeavesArea( state.safetySample, safe );
+	}
 
-		var insetX = safe / ( product.widthMm > 0 ? product.widthMm : 1 );
-		var insetY = safe / ( product.heightMm > 0 ? product.heightMm : 1 );
+	function textLeavesCut() {
+		return !! state.printArea && textLeavesArea( state.cutSample, 0 );
+	}
 
-		return texts.some( function ( object ) {
-			var bounds = object.getBoundingRect( true, true );
-			var left = ( bounds.left - state.printArea.left ) / state.printArea.width;
-			var top = ( bounds.top - state.printArea.top ) / state.printArea.height;
-			var right = ( bounds.left + bounds.width - state.printArea.left ) / state.printArea.width;
-			var bottom = ( bounds.top + bounds.height - state.printArea.top ) / state.printArea.height;
-			if ( ! state.safetySample ) {
-				return left < insetX || top < insetY || right > 1 - insetX || bottom > 1 - insetY;
-			}
+	/** Checks the inked line boxes of each text, not its wrapping box, against the cut shape inset by insetMm. */
+	function textLeavesArea( sample, insetMm ) {
+		var insetX = insetMm / ( product.widthMm > 0 ? product.widthMm : 1 );
+		var insetY = insetMm / ( product.heightMm > 0 ? product.heightMm : 1 );
 
-			return [ [ left, top ], [ right, top ], [ left, bottom ], [ right, bottom ] ].some( function ( point ) {
-				return safetyAlpha( point[ 0 ], point[ 1 ] ) < 128;
+		return artObjects().filter( isText ).some( function ( object ) {
+			return textPoints( object ).some( function ( point ) {
+				var x = ( point.x - state.printArea.left ) / state.printArea.width;
+				var y = ( point.y - state.printArea.top ) / state.printArea.height;
+				if ( ! sample ) {
+					return x < insetX || y < insetY || x > 1 - insetX || y > 1 - insetY;
+				}
+
+				return sampleAlpha( sample, x, y ) < 128;
 			} );
 		} );
 	}
 
-	function safetyAlpha( x, y ) {
-		var canvas = state.safetySample;
+	function textPoints( object ) {
+		var matrix = object.calcTransformMatrix(), points = [], top = -object.height / 2, index;
+		for ( index = 0; index < object._textLines.length; index++ ) {
+			var lineHeight = object.getHeightOfLine( index ), lineWidth = object.getLineWidth( index );
+			if ( lineWidth > 0 ) {
+				var left = object.textAlign === 'right' ? object.width / 2 - lineWidth : ( object.textAlign === 'center' ? -lineWidth / 2 : -object.width / 2 );
+				var glyphTop = top + lineHeight * 0.2, glyphBottom = top + lineHeight * 0.85;
+				[ [ left, glyphTop ], [ left + lineWidth / 2, glyphTop ], [ left + lineWidth, glyphTop ], [ left, glyphBottom ], [ left + lineWidth / 2, glyphBottom ], [ left + lineWidth, glyphBottom ] ].forEach( function ( point ) {
+					points.push( fabric.util.transformPoint( new fabric.Point( point[ 0 ], point[ 1 ] ), matrix ) );
+				} );
+			}
+			top += lineHeight;
+		}
+
+		return points;
+	}
+
+	function sampleAlpha( canvas, x, y ) {
 		if ( ! canvas || x < 0 || y < 0 || x > 1 || y > 1 ) {
 			return 0;
 		}
@@ -515,7 +572,7 @@
 		return pixel[ 3 ];
 	}
 
-	function buildSafetySample( image ) {
+	function buildSafetySample( image, safe ) {
 		var widthMm = product.widthMm > 0 ? product.widthMm : 1;
 		var heightMm = product.heightMm > 0 ? product.heightMm : 1;
 		var sampleW = 200;
@@ -524,7 +581,6 @@
 		canvas.width = sampleW;
 		canvas.height = sampleH;
 		canvas.getContext( '2d' ).drawImage( image, 0, 0, sampleW, sampleH );
-		var safe = product.safeMarginMm || 0;
 		if ( safe <= 0 ) {
 			return canvas;
 		}

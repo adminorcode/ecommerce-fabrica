@@ -163,7 +163,7 @@ O rascunho usa IndexedDB, vinculado à sessão/conta atual e ao produto, sem arq
 
 Em **WooCommerce → Configurações → Produtos → Personalizações**: upload 8 MB por arquivo, 40 MP por imagem/produção, documento 512 KB e total de imagens 64 MB por arte, como padrões. O navegador também limita a soma de pixels decodificados ao dobro do orçamento por imagem. Não há limite comercial de quantidade de textos/imagens. O limite de segurança de uploads do servidor é 20 requisições por hora por identidade.
 
-Mockup e máscara devem ocupar coordenadas coerentes: a área de produção ocupa os 76% centrais do canvas, preservando a proporção física; a área acabada desconta a sangria. Use mockup preparado para esse posicionamento. As amostras locais possuem ilustrações planas triangular/circular, não fotografias. Substitua pela mídia real da peça na aba Personalização; alt na Biblioteca de mídia.
+Mockup e máscara devem ocupar coordenadas coerentes: a área de produção ocupa os 76% centrais do canvas, preservando a proporção física; a área acabada desconta a sangria. Use mockup preparado para esse posicionamento. Em peças não quadradas, como a bandana, o editor mostra só a faixa do canvas em volta da área de produção (1,4 × a medida dela). Por isso, a parte do mockup acima e abaixo da peça não aparece durante a edição. A prévia de revisão e os arquivos de produção continuam usando o canvas quadrado inteiro. As amostras locais possuem ilustrações planas triangular/circular, não fotografias. Substitua pela mídia real da peça na aba Personalização; alt na Biblioteca de mídia.
 
 O seed não sobrescreve produtos existentes. O provisionamento dos mockups v2 só substitui o PNG técnico original com hash intacto; qualquer mídia editada pelo cliente é preservada.
 

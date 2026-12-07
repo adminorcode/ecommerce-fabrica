@@ -46,6 +46,17 @@ Refinamento das propriedades solicitado em 2026-11-11: as oito ações de alinha
 
 Atalhos de histórico: Ctrl+Z desfaz; Ctrl+Y e Ctrl+Shift+Z refazem. A edição nativa dos campos de formulário e do texto no canvas mantém seus atalhos próprios. Durante confirmação, atalhos da composição permanecem bloqueados.
 
+Revisão de UX de 2026-12-06 (PR #20): seis problemas corrigidos.
+
+- Texto, tamanho, cor, rotação e largura aparecem no canvas enquanto o comprador digita; o histórico só registra quando o campo perde o foco.
+- O tamanho do texto passou a ser exibido em mm com uma casa decimal; a rotação, em graus inteiros.
+- Um aviso aparece quando parte de um texto sai da forma de corte, mesmo em produto sem margem de segurança. A verificação usa as linhas escritas, não a caixa do texto.
+- A mensagem de canvas vazio some quando há arte.
+- Em peças não quadradas, a vista do editor mostra só a faixa da peça. O documento, o mockup e as exportações continuam em 720 × 720.
+- Abaixo de 1024 px, abrir uma ferramenta reduz a barra de compra a quantidade e "Revisar arte" e rola a arte para cima do painel.
+
+Nenhum texto comercial novo: os rótulos ficam em traduções `petshop-core`.
+
 ### Formato físico confirmado — 2026-11-11
 
 A bandana é triangular, com base horizontal superior e ponta central inferior. O guia fornecido pelo usuário informa P 208,4 × 106,1 mm; M 274,7 × 137,4 mm; G 353,5 × 176,8 mm; GG 424,2 × 212,1 mm. A largura é aproximadamente o dobro da altura; o P tem pequena diferença na proporção e suas medidas não devem ser arredondadas para 2:1.
