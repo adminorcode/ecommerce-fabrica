@@ -65,7 +65,7 @@
         } catch ( error ) { dom.session.textContent = text.storageError; }
         commit( false ); fitStage(); new ResizeObserver( fitStage ).observe( dom.stage );
         new ResizeObserver(function(entries) { dom.root.style.setProperty('--pe-footer-height', entries[0].target.getBoundingClientRect().height + 'px'); }).observe($('.pe-footer'));
-        setBusy( false ); announce( artObjects().length ? '' : text.empty );
+        setBusy( false ); announce( artObjects().length ? '' : text.empty ); preloadPhotos();
     }
     function bind() {
         dom.root.addEventListener( 'click', function ( event ) {
@@ -88,7 +88,7 @@
                 event.preventDefault(); announce( '' ); addFiles( Array.from( event.dataTransfer.files ) );
             } );
         } );
-        $( '[data-quantity]' ).addEventListener( 'input', renderReviewSummary );
+        $( '[data-quantity]' ).addEventListener( 'input', renderReviewSummary ); bindCarousel();
         $( '[data-pack]' ).addEventListener( 'change', selectPack );
         $( '[data-observation]' ).addEventListener( 'input', function () { $('[data-observation]').setCustomValidity(''); $('[data-observation-error]').hidden = true; } );
         // `input` previews on the canvas while typing; `change` records one history step.
@@ -387,9 +387,96 @@
             finally { state.canvas.setDimensions({ width: state.view.width, height: state.view.height }, { backstoreOnly: true }); state.canvas.setViewportTransform(viewport); fitStage(); }
             var payload = form(config.draftAction); state.requestId = state.requestId || uuid();
             payload.append('design', json); payload.append('preview', artifacts[0]); payload.append('production', artifacts[1]); payload.append('uploads', JSON.stringify(uploads)); payload.append('request_id', state.requestId);
-            state.confirmed = await request(payload); renderReviewSummary(); $('[data-review-image]').src = artifacts[0]; $('[data-workspace]').hidden = true; $('[data-review]').hidden = false;
+            state.confirmed = await request(payload); renderReviewSummary(); $('[data-review-image]').src = artifacts[0]; buildCarousel(artifacts[1]); $('[data-workspace]').hidden = true; $('[data-review]').hidden = false;
             button('review').hidden = true; button('cart').hidden = false; $('[data-review]').focus(); announce(text.ready);
         } finally { setBusy(false); }
+    }
+    // Review carousel: slide 1 is the flat preview; each valid product photo receives the art through 3 points.
+    var carousel = { index: 0, slides: [], run: 0, failed: false }, photoSources = null;
+    function preloadPhotos() {
+        if ( !photoSources ) {
+            photoSources = (product.photos || []).map(function (photo) { return Promise.all([loadImage(photo.url), loadImage(photo.cutoutUrl)]).catch(function () { return null; }); });
+        }
+        return photoSources;
+    }
+    function cutArea( productionUrl ) {
+        return loadImage(productionUrl).then(function (image) {
+            var canvas = document.createElement('canvas'); canvas.width = product.widthPx; canvas.height = product.heightPx;
+            canvas.getContext('2d').drawImage(image, product.bleedInsetX, product.bleedInsetY, product.widthPx, product.heightPx, 0, 0, product.widthPx, product.heightPx);
+            return canvas;
+        });
+    }
+    // Art corners (top-left, top-right, bottom-center) go to the photo points; the art is opaque inside the cutout only.
+    function composePhoto( photo, images, art ) {
+        var width = images[0].naturalWidth, height = images[0].naturalHeight, w = art.width, h = art.height;
+        var p = photo.points.map(function (point) { return [point[0] / 100 * width, point[1] / 100 * height]; });
+        var a = (p[1][0] - p[0][0]) / w, b = (p[1][1] - p[0][1]) / w;
+        var layer = document.createElement('canvas'), output = document.createElement('canvas'); layer.width = output.width = width; layer.height = output.height = height;
+        var context = layer.getContext('2d'); context.fillStyle = '#ffffff'; context.fillRect(0, 0, width, height);
+        context.setTransform(a, b, (p[2][0] - p[0][0] - a * w / 2) / h, (p[2][1] - p[0][1] - b * w / 2) / h, p[0][0], p[0][1]); context.drawImage(art, 0, 0);
+        context.setTransform(1, 0, 0, 1, 0, 0); context.globalCompositeOperation = 'destination-in'; context.drawImage(images[1], 0, 0, width, height);
+        var result = output.getContext('2d'); result.drawImage(images[0], 0, 0); result.drawImage(layer, 0, 0);
+        return output;
+    }
+    function slideLabel( index, total ) { return text.slideOf.replace('%1$d', index + 1).replace('%2$d', total); }
+    function showSlide( index, speak ) {
+        var slides = carousel.slides, total = slides.length, dots = $('[data-carousel-dots]'), viewport = $('[data-carousel-viewport]');
+        carousel.index = total ? (index + total) % total : 0;
+        slides.forEach(function (slide, position) { slide.hidden = position !== carousel.index; slide.setAttribute('aria-label', slideLabel(position, total)); });
+        $('[data-carousel-controls]').hidden = total < 2;
+        if ( total < 2 ) { viewport.removeAttribute('tabindex'); } else { viewport.setAttribute('tabindex', '0'); }
+        if ( dots.children.length !== total ) {
+            var focused = dots.contains(document.activeElement);
+            dots.replaceChildren.apply(dots, slides.map(function (slide, position) {
+                var dot = document.createElement('button'); dot.type = 'button'; dot.className = 'pe-carousel__dot'; dot.textContent = String(position + 1);
+                dot.setAttribute('aria-label', text.goToSlide.replace('%d', position + 1)); dot.addEventListener('click', function () { showSlide(position, true); }); return dot;
+            }));
+            if ( focused && dots.children[carousel.index] ) { dots.children[carousel.index].focus(); }
+        }
+        Array.from(dots.children).forEach(function (dot, position) { if ( position === carousel.index ) { dot.setAttribute('aria-current', 'true'); } else { dot.removeAttribute('aria-current'); } });
+        if ( speak ) { $('[data-carousel-status]').textContent = slideLabel(carousel.index, total); }
+    }
+    function dropSlide( slide ) {
+        var position = carousel.slides.indexOf(slide); if ( position < 0 ) { return; }
+        carousel.slides.splice(position, 1); slide.remove();
+        showSlide(carousel.index > position ? carousel.index - 1 : Math.min(carousel.index, carousel.slides.length - 1), false);
+        if ( !carousel.failed ) { carousel.failed = true; $('[data-carousel-status]').textContent = text.photoUnavailable; }
+    }
+    function buildCarousel( productionUrl ) {
+        var run = ++carousel.run, viewport = $('[data-carousel-viewport]'), first = viewport.querySelector('[data-slide]'), photos = product.photos || [];
+        Array.from(viewport.children).forEach(function (child) { if ( child !== first ) { child.remove(); } });
+        carousel.slides = [first]; carousel.failed = false; $('[data-carousel-status]').textContent = '';
+        if ( photos.length ) {
+            var sources = preloadPhotos(), art = cutArea(productionUrl);
+            photos.forEach(function (photo, position) {
+                var slide = document.createElement('div'); slide.className = 'pe-carousel__slide pe-carousel__slide--loading'; slide.setAttribute('data-slide', ''); slide.setAttribute('role', 'group');
+                slide.setAttribute('aria-roledescription', first.getAttribute('aria-roledescription') || ''); slide.setAttribute('aria-busy', 'true'); slide.style.setProperty('--pe-ratio', String(photo.width / photo.height));
+                var loader = document.createElement('span'); loader.className = 'pe-carousel__loader'; loader.textContent = text.photoLoading; slide.appendChild(loader);
+                viewport.appendChild(slide); carousel.slides.push(slide);
+                Promise.all([sources[position], art]).then(function (result) {
+                    if ( run !== carousel.run ) { return; } if ( !result[0] ) { throw new Error(text.photoUnavailable); }
+                    var canvas = composePhoto(photo, result[0], result[1]); canvas.className = 'pe-carousel__photo'; canvas.setAttribute('role', 'img'); canvas.setAttribute('aria-label', photo.alt);
+                    slide.replaceChildren(canvas); slide.classList.remove('pe-carousel__slide--loading'); slide.removeAttribute('aria-busy');
+                }).catch(function () { if ( run === carousel.run ) { dropSlide(slide); } });
+            });
+        }
+        showSlide(0, false);
+    }
+    function bindCarousel() {
+        var viewport = $('[data-carousel-viewport]'), swipe = null;
+        $('[data-carousel-prev]').addEventListener('click', function () { showSlide(carousel.index - 1, true); });
+        $('[data-carousel-next]').addEventListener('click', function () { showSlide(carousel.index + 1, true); });
+        $('[data-carousel]').addEventListener('keydown', function (event) {
+            if ( carousel.slides.length < 2 || (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') ) { return; }
+            event.preventDefault(); showSlide(carousel.index + (event.key === 'ArrowRight' ? 1 : -1), true);
+        });
+        viewport.addEventListener('pointerdown', function (event) { swipe = { x: event.clientX, y: event.clientY }; });
+        viewport.addEventListener('pointercancel', function () { swipe = null; });
+        viewport.addEventListener('dragstart', function (event) { event.preventDefault(); });
+        viewport.addEventListener('pointerup', function (event) {
+            if ( !swipe ) { return; } var dx = event.clientX - swipe.x, dy = event.clientY - swipe.y; swipe = null;
+            if ( carousel.slides.length > 1 && Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) ) { showSlide(carousel.index + (dx < 0 ? 1 : -1), true); }
+        });
     }
     async function addToCart() {
         if ( state.busy || !state.confirmed ) { return; } var quantity = $('[data-quantity]'), pack = currentPack();

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Petshop\Core\Personalization\Infrastructure;
 
+use Petshop\Core\Personalization\Domain\PreviewPhotoSet;
 use Petshop\Core\Personalization\Domain\ProductionSpecification;
 
 defined('ABSPATH') || exit;
@@ -28,6 +29,7 @@ final class ProductSettings
     public const META_FONTS = '_petshop_personalization_fonts';
     public const META_COLORS = '_petshop_personalization_colors';
     public const META_OBSERVATION_HINT = '_petshop_personalization_observation_hint';
+    public const META_PREVIEW_PHOTOS = '_petshop_personalization_preview_photos';
 
     public const DEFAULT_FONTS = 'Arial, Georgia, Verdana, Courier New';
     public const DEFAULT_COLORS = '#111111, #ffffff, #17676a, #e2703a';
@@ -37,6 +39,7 @@ final class ProductSettings
     /**
      * @param list<string> $fonts
      * @param list<string> $colors
+     * @param list<array{photoId: int, cutoutId: int, points: list<array{0: float, 1: float}>}> $previewPhotos
      */
     private function __construct(
         public readonly int $productId,
@@ -55,6 +58,7 @@ final class ProductSettings
         public readonly array $fonts,
         public readonly array $colors,
         public readonly string $observationHint,
+        public readonly array $previewPhotos = [],
     ) {
     }
 
@@ -80,6 +84,7 @@ final class ProductSettings
             $fonts,
             $colors,
             (string) get_post_meta($productId, self::META_OBSERVATION_HINT, true),
+            PreviewPhotoSet::sanitize(get_post_meta($productId, self::META_PREVIEW_PHOTOS, true)),
         );
     }
 
@@ -248,6 +253,107 @@ final class ProductSettings
             'productionHeightPx' => $specification instanceof ProductionSpecification ? $specification->productionHeightPx() : 0,
             'bleedInsetX' => $specification instanceof ProductionSpecification ? $specification->bleedInsetX() : 0,
             'bleedInsetY' => $specification instanceof ProductionSpecification ? $specification->bleedInsetY() : 0,
+            'photos' => $this->previewPhotosPayload(),
+        ];
+    }
+
+    /**
+     * Valid preview photos in panel order, ready for the review carousel.
+     *
+     * @return list<array{url: string, cutoutUrl: string, alt: string, width: int, height: int, points: list<array{0: float, 1: float}>}>
+     */
+    public function previewPhotosPayload(): array
+    {
+        $photos = [];
+        foreach ($this->previewPhotos as $item) {
+            if (PreviewPhotoSet::issues($item, [self::class, 'describeAttachment']) !== []) {
+                continue;
+            }
+            $photo = wp_get_attachment_image_src($item['photoId'], 'large');
+            $cutout = wp_get_attachment_image_src($item['cutoutId'], 'large');
+            if (!is_array($photo) || !is_array($cutout)) {
+                continue;
+            }
+            $alt = trim((string) get_post_meta($item['photoId'], '_wp_attachment_image_alt', true));
+            $photos[] = [
+                'url' => (string) $photo[0],
+                'cutoutUrl' => (string) $cutout[0],
+                'alt' => $alt !== '' ? $alt : sprintf(
+                    /* translators: %d: photo position in the review carousel. */
+                    __('Prévia da personalização na foto %d', 'petshop-core'),
+                    count($photos) + 1
+                ),
+                'width' => (int) $photo[1],
+                'height' => (int) $photo[2],
+                'points' => $item['points'],
+            ];
+        }
+
+        return $photos;
+    }
+
+    /**
+     * Admin messages naming each incomplete item, e.g. "Foto 2: marque os 3 pontos da peça".
+     *
+     * @return list<string>
+     */
+    public function previewPhotoMessages(): array
+    {
+        $messages = [];
+        foreach ($this->previewPhotos as $index => $item) {
+            foreach (PreviewPhotoSet::issues($item, [self::class, 'describeAttachment']) as $issue) {
+                $messages[] = sprintf(
+                    /* translators: 1: photo number, 2: problem description. */
+                    __('Foto %1$d: %2$s', 'petshop-core'),
+                    $index + 1,
+                    self::previewIssueLabel($issue)
+                );
+            }
+        }
+
+        return $messages;
+    }
+
+    public static function previewIssueLabel(string $issue): string
+    {
+        return match ($issue) {
+            PreviewPhotoSet::ISSUE_MISSING_PHOTO => __('selecione a foto.', 'petshop-core'),
+            PreviewPhotoSet::ISSUE_MISSING_CUTOUT => __('selecione o recorte da peça.', 'petshop-core'),
+            PreviewPhotoSet::ISSUE_CUTOUT_NOT_TRANSPARENT_PNG => __('o recorte da peça precisa ser PNG com fundo transparente.', 'petshop-core'),
+            PreviewPhotoSet::ISSUE_SIZE_MISMATCH => __('o recorte da peça precisa ter o mesmo tamanho da foto.', 'petshop-core'),
+            PreviewPhotoSet::ISSUE_MISSING_POINTS => __('marque os 3 pontos da peça.', 'petshop-core'),
+            PreviewPhotoSet::ISSUE_COLLINEAR_POINTS => __('os 3 pontos estão alinhados; marque as pontas da peça.', 'petshop-core'),
+            default => $issue,
+        };
+    }
+
+    /**
+     * Facts of an image attachment used to validate preview photos; null when it does not exist.
+     *
+     * @return array{mime: string, width: int, height: int, hasAlpha: bool}|null
+     */
+    public static function describeAttachment(int $attachmentId): ?array
+    {
+        if ($attachmentId <= 0 || get_post_type($attachmentId) !== 'attachment') {
+            return null;
+        }
+        $file = get_attached_file($attachmentId);
+        if (!is_string($file) || !is_file($file)) {
+            return null;
+        }
+        $meta = wp_get_attachment_metadata($attachmentId);
+        $mime = (string) get_post_mime_type($attachmentId);
+        $hasAlpha = false;
+        if ($mime === 'image/png') {
+            $head = file_get_contents($file, false, null, 0, 65536);
+            $hasAlpha = is_string($head) && PreviewPhotoSet::pngHasAlpha($head);
+        }
+
+        return [
+            'mime' => $mime,
+            'width' => is_array($meta) ? (int) ($meta['width'] ?? 0) : 0,
+            'height' => is_array($meta) ? (int) ($meta['height'] ?? 0) : 0,
+            'hasAlpha' => $hasAlpha,
         ];
     }
 

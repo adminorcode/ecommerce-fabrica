@@ -1,11 +1,11 @@
 # Plano 045 — Prévia da personalização em foto
 
-**Status:** Pendente  
+**Status:** Em validação — implementação e gates locais aprovados em 2026-12-09; falta a validação manual na homologação com uma foto de referência e seu recorte.  
 **Data:** 2026-12-07  
 **Branch sugerida:** `045-previa-personalizacao-em-foto`  
 **Dependências:** [012-personalizador-produtos-e-fila-producao.md](./012-personalizador-produtos-e-fila-producao.md) (editor v2, máscara, arte de produção e pacotes).  
 **Origem:** pedido do lojista em 2026-12-07, com fotos de referência de pets usando bandanas estampadas (lulu, golden e shih-tzu). Decidido em 2026-12-07: a foto pode ter a peça estampada; o lojista envia o recorte da peça sem fundo e a arte do comprador cobre a peça inteira. A prévia em foto é um carrossel na etapa final "Revisar arte", com várias fotos por produto.  
-**ClickUp:** [1dfqjx6yb17](https://app.clickup.com/t/1dfqjx6yb17) — Open
+**ClickUp:** [1dfqjx6yb17](https://app.clickup.com/t/1dfqjx6yb17) — in progress
 
 ## Por quê
 
@@ -84,3 +84,20 @@ Nenhum texto comercial ou caminho de imagem fica fixo em PHP, CSS ou JS.
   3. preencher o fundo e recortar pelo PNG da peça (`destination-in`);
   4. desenhar o resultado sobre a foto.
 - **Sem dados novos no pedido:** nada muda no snapshot, na fila, nos downloads e no `resumo.txt`.
+
+## Execução (2026-12-09)
+
+- **Branch:** `045-previa-personalizacao-em-foto`.
+- **Código:** `Domain/PreviewPhotoSet.php` (normalização e validação), `ProductSettings` (`META_PREVIEW_PHOTOS`, avisos e `photos` no payload), `ProductConfiguration` (painel, gravação e aviso no topo do produto), `assets/js/personalization-admin.js` (lista, 3 cliques, arraste e setas), `editor-v2.js` e `templates/personalizer.php` (carrossel e composição afim), `personalizer.css` do tema.
+- **Escolhas desta execução:**
+  - o seletor de recorte da Biblioteca de mídia lista só PNG;
+  - as fotos começam a carregar na abertura do editor, para o carrossel ficar pronto em menos de 1 s depois de "Revisar arte";
+  - a revisão passou a ocupar a largura total (até 1200 px), para o espaço reservado de cada foto não mudar quando ela termina de carregar;
+  - os slides navegam em ciclo (após o último volta ao primeiro).
+- **Gates locais aprovados** (`node scripts/run-gates.mjs --changed --browser`, exit 0):
+  - `tests/PreviewPhotoSetTest.php` (10 testes);
+  - `scripts/validate-045-photo-preview.php` (avisos nomeados, só itens válidos no editor, snapshot do pedido igual com e sem fotos);
+  - `scripts/validate-045-photo-preview-browser.mjs` (critérios 4 a 9, 11 e 12, com composição pixel a pixel e matriz 390/768/1024/1440);
+  - `scripts/validate-045-photo-admin-browser.mjs` (critérios 1, 2, 3 e 10);
+  - suíte 012 completa (contrato, smoke de pedido e navegadores) sem regressão.
+- **Pendente para concluir:** deploy na homologação e validação manual com uma das 3 fotos de referência e o recorte da bandana.

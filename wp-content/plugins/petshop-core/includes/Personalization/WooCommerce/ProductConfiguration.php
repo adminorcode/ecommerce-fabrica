@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Petshop\Core\Personalization\WooCommerce;
 
+use Petshop\Core\Personalization\Domain\PreviewPhotoSet;
 use Petshop\Core\Personalization\Domain\ProductionSpecification;
 use Petshop\Core\Personalization\Infrastructure\ProductSettings;
 
@@ -22,6 +23,7 @@ final class ProductConfiguration
         add_action('woocommerce_product_data_panels', [self::class, 'renderPanel']);
         add_action('woocommerce_process_product_meta', [self::class, 'save']);
         add_action('admin_enqueue_scripts', [self::class, 'enqueueAdminAssets']);
+        add_action('admin_notices', [self::class, 'renderPreviewPhotoNotice']);
         add_action('petshop_product_personalization_slot', [self::class, 'renderCallToAction']);
         add_action('wp', [self::class, 'replaceSingleCartSurface']);
     }
@@ -121,7 +123,11 @@ final class ProductConfiguration
             $settings->maskId
         );
 
-        echo '</div><div class="options_group">';
+        echo '</div>';
+
+        self::renderPreviewPhotos($settings);
+
+        echo '<div class="options_group">';
 
         woocommerce_wp_text_input([
             'id' => ProductSettings::META_WIDTH_MM,
@@ -241,6 +247,21 @@ final class ProductConfiguration
         $dpi = isset($_POST[ProductSettings::META_DPI]) ? absint($_POST[ProductSettings::META_DPI]) : 0;
         self::saveOrDelete($productId, ProductSettings::META_DPI, (string) ProductSettings::normalizeDpi($dpi));
 
+        if (isset($_POST[ProductSettings::META_PREVIEW_PHOTOS]) && is_string($_POST[ProductSettings::META_PREVIEW_PHOTOS])) {
+            $photos = [];
+            foreach (PreviewPhotoSet::sanitize(wp_unslash($_POST[ProductSettings::META_PREVIEW_PHOTOS])) as $item) {
+                foreach (['photoId', 'cutoutId'] as $key) {
+                    if ($item[$key] > 0 && get_post_type($item[$key]) !== 'attachment') {
+                        $item[$key] = 0;
+                    }
+                }
+                if ($item['photoId'] > 0 || $item['cutoutId'] > 0) {
+                    $photos[] = $item;
+                }
+            }
+            self::saveOrDelete($productId, ProductSettings::META_PREVIEW_PHOTOS, $photos === [] ? '' : (string) wp_json_encode($photos));
+        }
+
     }
 
     public static function enqueueAdminAssets(string $hookSuffix): void
@@ -267,6 +288,27 @@ final class ProductConfiguration
         wp_localize_script('petshop-personalization-admin', 'petshopPersonalizationAdmin', [
             'title' => __('Selecionar imagem', 'petshop-core'),
             'button' => __('Usar esta imagem', 'petshop-core'),
+            'preview' => [
+                'max' => PreviewPhotoSet::MAX_ITEMS,
+                /* translators: %d: photo number. */
+                'item' => __('Foto %d', 'petshop-core'),
+                'selectPhoto' => __('Selecionar foto', 'petshop-core'),
+                'selectCutout' => __('Selecionar recorte da peça', 'petshop-core'),
+                'photoTitle' => __('Foto de prévia', 'petshop-core'),
+                'cutoutTitle' => __('Recorte da peça (PNG com fundo transparente, do mesmo tamanho da foto)', 'petshop-core'),
+                'up' => __('Subir', 'petshop-core'),
+                'down' => __('Descer', 'petshop-core'),
+                'remove' => __('Remover', 'petshop-core'),
+                /* translators: %d: point number from 1 to 3. */
+                'point' => __('Ponto %d', 'petshop-core'),
+                'steps' => [
+                    __('Clique na ponta superior esquerda da peça.', 'petshop-core'),
+                    __('Clique na ponta superior direita da peça.', 'petshop-core'),
+                    __('Clique na ponta inferior da peça.', 'petshop-core'),
+                ],
+                'adjust' => __('Arraste os pontos, ou use as setas do teclado num ponto focado, para ajustar.', 'petshop-core'),
+                'needMedia' => __('Selecione a foto e o recorte da peça para marcar os pontos.', 'petshop-core'),
+            ],
         ]);
     }
 
@@ -287,6 +329,63 @@ final class ProductConfiguration
             . ' data-petshop-personalize-open="' . esc_attr((string) $product->get_id()) . '">'
             . esc_html__('Personalizar produto', 'petshop-core')
             . '</a>';
+        echo '</div>';
+    }
+
+    public static function renderPreviewPhotoNotice(): void
+    {
+        $screen = function_exists('get_current_screen') ? get_current_screen() : null;
+        if (!$screen instanceof \WP_Screen || $screen->base !== 'post' || $screen->post_type !== 'product') {
+            return;
+        }
+        global $post;
+        if (!$post instanceof \WP_Post) {
+            return;
+        }
+        $messages = ProductSettings::forProduct((int) $post->ID)->previewPhotoMessages();
+        if ($messages === []) {
+            return;
+        }
+        echo '<div class="notice notice-warning" data-petshop-preview-notice><p><strong>'
+            . esc_html__('Fotos de prévia da personalização fora do carrossel:', 'petshop-core')
+            . '</strong></p><ul>';
+        foreach ($messages as $message) {
+            echo '<li>' . esc_html($message) . '</li>';
+        }
+        echo '</ul></div>';
+    }
+
+    private static function renderPreviewPhotos(ProductSettings $settings): void
+    {
+        $items = [];
+        foreach ($settings->previewPhotos as $item) {
+            $photo = $item['photoId'] > 0 ? wp_get_attachment_image_src($item['photoId'], 'large') : false;
+            $cutout = $item['cutoutId'] > 0 ? wp_get_attachment_image_src($item['cutoutId'], 'large') : false;
+            $items[] = $item + [
+                'photoUrl' => is_array($photo) ? (string) $photo[0] : '',
+                'cutoutUrl' => is_array($cutout) ? (string) $cutout[0] : '',
+            ];
+        }
+        $stored = array_map(static fn (array $item): array => ['photoId' => $item['photoId'], 'cutoutId' => $item['cutoutId'], 'points' => $item['points']], $settings->previewPhotos);
+        $messages = $settings->previewPhotoMessages();
+
+        echo '<div class="options_group petshop-preview-photos" data-petshop-preview-photos data-items="' . esc_attr((string) wp_json_encode($items)) . '">';
+        echo '<p class="form-field"><strong>' . esc_html__('Fotos de prévia', 'petshop-core') . '</strong>';
+        echo '<span class="description" style="display:block">' . esc_html(sprintf(
+            /* translators: %d: maximum number of photos. */
+            __('Até %d fotos do produto em uso, exibidas em carrossel na revisão da arte. Para cada foto, envie o recorte da peça (PNG sem fundo, do mesmo tamanho da foto) e marque as 3 pontas da peça.', 'petshop-core'),
+            PreviewPhotoSet::MAX_ITEMS
+        )) . '</span></p>';
+        if ($messages !== []) {
+            echo '<ul class="petshop-preview-photos__issues" style="margin:0 12px 12px 162px;color:#b32d2e" data-preview-photos-issues>';
+            foreach ($messages as $message) {
+                echo '<li>' . esc_html($message) . '</li>';
+            }
+            echo '</ul>';
+        }
+        echo '<input type="hidden" name="' . esc_attr(ProductSettings::META_PREVIEW_PHOTOS) . '" value="' . esc_attr((string) wp_json_encode($stored)) . '" data-preview-photos-input>';
+        echo '<ol class="petshop-preview-photos__list" data-preview-photos-list></ol>';
+        echo '<p class="form-field"><button type="button" class="button" data-preview-photos-add>' . esc_html__('Adicionar foto de prévia', 'petshop-core') . '</button></p>';
         echo '</div>';
     }
 

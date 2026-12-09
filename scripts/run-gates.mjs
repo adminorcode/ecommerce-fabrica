@@ -311,6 +311,16 @@ const classifySuites = (files) => {
             browserScripts.add('validate-012-bandana-shape-browser.mjs');
         }
         if (
+            file.includes('Personalization')
+            || file.includes('personalizer')
+            || file.includes('personalization-admin')
+            || file.includes('045-')
+        ) {
+            suites.add('photo-preview-045');
+            browserScripts.add('validate-045-photo-preview-browser.mjs');
+            browserScripts.add('validate-045-photo-admin-browser.mjs');
+        }
+        if (
             file.includes('030-frase-pedido-recebido')
             || file.includes('OrderReceivedMessage')
             || file.includes('validate-030')
@@ -509,6 +519,13 @@ const runFocusedSuites = (suites) => {
         evalFile('validate-012-personalization.php');
         dockerCli('eval', 'require "/var/www/html/scripts/validate-012-editor-contract.php";');
         evalFile('smoke-012-order-flow.php');
+    }
+    if (suites.has('photo-preview-045')) {
+        run('docker', ['compose', '--profile', 'tools', 'run', '--rm', '--no-deps', 'cli', 'sh', '-lc', 'cd /var/www/html/wp-content/plugins/petshop-core && ./vendor/bin/phpunit tests/PreviewPhotoSetTest.php']);
+        const fixture = dockerCliOutput('eval', 'require "/var/www/html/scripts/setup-045-photo-preview-fixture.php";');
+        ensureLocalDir();
+        writeFileSync(join(root, '.local', '045-photo-preview-fixture.json'), fixture);
+        evalFile('validate-045-photo-preview.php');
     }
     if (suites.has('footer-023')) {
         evalFile('validate-023-footer.php');

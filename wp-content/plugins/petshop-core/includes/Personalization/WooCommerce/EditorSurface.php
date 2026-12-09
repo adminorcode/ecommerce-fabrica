@@ -122,6 +122,12 @@ final class EditorSurface
             'leave' => __('Há uma alteração ainda não salva neste navegador.', 'petshop-core'),
             'zoom' => __('Zoom', 'petshop-core'),
             'packRequired' => __('Escolha um pacote.', 'petshop-core'),
+            /* translators: 1: current preview number, 2: total previews. */
+            'slideOf' => __('Prévia %1$d de %2$d', 'petshop-core'),
+            /* translators: %d: preview number. */
+            'goToSlide' => __('Ir para a prévia %d', 'petshop-core'),
+            'photoLoading' => __('Montando a prévia em foto…', 'petshop-core'),
+            'photoUnavailable' => __('Uma prévia em foto ficou indisponível.', 'petshop-core'),
             /* translators: %d: minimum number of characters. */
             'observationShort' => __('Informe os tamanhos e observações com pelo menos %d caracteres.', 'petshop-core'),
             /* translators: %d: maximum number of characters. */

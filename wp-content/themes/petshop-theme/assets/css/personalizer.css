@@ -111,8 +111,23 @@ body.petshop-editor-page { margin: 0; background: var(--color-surface-soft, #e6e
 .pe .pe-primary { border-color: transparent; background: var(--color-brand-orange-dark, #9f3e0a); color: #fff; border-radius: var(--radius-pill, 999px); padding-inline: 28px; white-space: nowrap; }
 .pe .pe-primary:hover { background: #823308; }
 .pe .pe-outline { border-color: var(--pe-brand); color: var(--pe-brand); }
-.pe-review { flex: 1; display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(240px, 1fr); gap: 40px; padding: 32px; max-width: 1200px; margin: 0 auto; align-items: center; }
+.pe-review { flex: 1; display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(240px, 1fr); gap: 40px; padding: 32px; width: 100%; box-sizing: border-box; max-width: 1200px; margin: 0 auto; align-items: center; }
 .pe-review img { display: block; max-width: 100%; max-height: 58dvh; border-radius: var(--radius-md, 16px); margin-top: 16px; object-fit: contain; }
+.pe-carousel { --pe-review-max: 58dvh; margin-top: 16px; }
+.pe-carousel__viewport { touch-action: pan-y; border-radius: var(--radius-md, 16px); }
+.pe-carousel__viewport:focus-visible { outline: 3px solid var(--color-focus, #005fcc); outline-offset: 3px; }
+.pe-carousel__slide[hidden] { display: none; }
+.pe-review .pe-carousel img, .pe-carousel__photo { display: block; max-width: 100%; max-height: var(--pe-review-max); width: auto; height: auto; margin: 0 auto; border-radius: var(--radius-md, 16px); object-fit: contain; }
+.pe-carousel__slide--loading { display: grid; place-items: center; width: min(100%, calc(var(--pe-review-max) * var(--pe-ratio, 1))); aspect-ratio: var(--pe-ratio, 1); margin: 0 auto; border-radius: var(--radius-md, 16px); background: var(--pe-surface-muted, #f3efe8); color: var(--pe-muted); font-size: 14px; }
+.pe-carousel__loader::before { content: ""; display: block; width: 32px; height: 32px; margin: 0 auto 8px; border: 3px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: pe-spin .8s linear infinite; }
+@keyframes pe-spin { to { transform: rotate(360deg); } }
+.pe-carousel__controls { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 12px; }
+.pe-carousel__controls[hidden] { display: none; }
+.pe-carousel__dots { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; }
+.pe .pe-carousel__nav, .pe .pe-carousel__dot { min-width: 44px; min-height: 44px; padding: 0; border-radius: 999px; border: 1px solid var(--pe-border); background: #fff; color: inherit; font: inherit; font-weight: 700; cursor: pointer; }
+.pe .pe-carousel__nav { font-size: 24px; line-height: 1; }
+.pe .pe-carousel__dot[aria-current="true"] { background: var(--pe-brand); border-color: var(--pe-brand); color: #fff; }
+.pe-review .pe-carousel__status { min-height: 1.5em; margin: 8px 0 0; text-align: center; color: var(--pe-muted); font-size: 13px; }
 .pe-review p, .pe-review-price { margin-block: 16px; }
 .pe-skip, .pe-sr-only { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .pe-skip:focus { width: auto; height: auto; clip-path: none; z-index: 50; background: #fff; padding: 12px; }
@@ -146,6 +161,7 @@ body.petshop-editor-page { margin: 0; background: var(--color-surface-soft, #e6e
     .pe-canvas-tools { justify-content: center; }
     .pe-review { display: block; padding: 20px 16px; }
     .pe-review img { max-height: 45dvh; }
+    .pe-carousel { --pe-review-max: 45dvh; }
     .pe-review > div + div { margin-top: 24px; }
 }
 @media (prefers-reduced-motion: reduce) { .pe * { scroll-behavior: auto !important; transition: none !important; animation: none !important; } }
