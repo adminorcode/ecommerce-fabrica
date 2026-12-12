@@ -64,6 +64,13 @@ add_filter(
     }
 );
 
+/*
+ * Plano 046: a galeria do produto abre em tela cheia (PhotoSwipe) ao clicar.
+ * O Blocksy só declara wc-product-gallery-lightbox e renderiza o gatilho quando
+ * este theme mod vale "yes"; a loja mantém o recurso sempre ligado.
+ */
+add_filter('theme_mod_has_product_single_lightbox', static fn (): string => 'yes');
+
 add_action(
     'after_setup_theme',
     static function (): void {
@@ -293,6 +300,13 @@ add_action(
             $version,
             true
         );
+        if (function_exists('is_product') && is_product()) {
+            wp_enqueue_script('petshop-product-lightbox',
+                get_stylesheet_directory_uri() . '/assets/js/product-lightbox.js', [], $version, true);
+            wp_add_inline_script('petshop-product-lightbox', 'window.petshopProductLightbox=' . wp_json_encode([
+                'open' => __('Ampliar imagem', 'petshop-theme'),
+            ]) . ';', 'before');
+        }
         if (function_exists('is_checkout') && is_checkout() && !is_order_received_page() && !is_checkout_pay_page()) {
             wp_enqueue_script('petshop-checkout-address-layout',
                 get_stylesheet_directory_uri() . '/assets/js/checkout-address-layout.js', [], $version, true);

@@ -321,6 +321,15 @@ const classifySuites = (files) => {
             browserScripts.add('validate-045-photo-admin-browser.mjs');
         }
         if (
+            file.includes('046-')
+            || file.includes('product-lightbox')
+            || file === 'wp-content/themes/petshop-theme/functions.php'
+            || file === 'wp-content/themes/petshop-theme/style.css'
+        ) {
+            suites.add('product-lightbox-046');
+            browserScripts.add('validate-046-product-lightbox-browser.mjs');
+        }
+        if (
             file.includes('030-frase-pedido-recebido')
             || file.includes('OrderReceivedMessage')
             || file.includes('validate-030')
@@ -526,6 +535,12 @@ const runFocusedSuites = (suites) => {
         ensureLocalDir();
         writeFileSync(join(root, '.local', '045-photo-preview-fixture.json'), fixture);
         evalFile('validate-045-photo-preview.php');
+    }
+    if (suites.has('product-lightbox-046')) {
+        evalFile('validate-046-product-lightbox.php');
+        const samples = dockerCliOutput('eval-file', '/var/www/html/scripts/setup-046-lightbox-samples.php');
+        ensureLocalDir();
+        writeFileSync(join(root, '.local', '046-lightbox-samples.json'), samples);
     }
     if (suites.has('footer-023')) {
         evalFile('validate-023-footer.php');

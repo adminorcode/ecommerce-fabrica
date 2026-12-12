@@ -3,7 +3,7 @@ Theme Name: Petshop Theme
 Theme URI: https://example.invalid
 Description: Child theme do Blocksy para o e-commerce do petshop.
 Author: Petshop
-Version: 0.6.49
+Version: 0.6.55
 Template: blocksy
 Requires at least: 7.0
 Requires PHP: 8.3
@@ -334,7 +334,33 @@ a:hover { color: var(--color-brand-orange-dark); }
   position: absolute;
   top: var(--space-2);
   right: var(--space-2);
-  z-index: 5;
+  z-index: 10;
+}
+
+/* Plano 046: gatilho do lightbox abaixo do favoritar, com área de toque de 44 px. */
+.single-product .ct-product-gallery-container .woocommerce-product-gallery__trigger {
+  top: calc(var(--space-2) + 44px + .5rem);
+  right: var(--space-2);
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: rgb(255 255 255 / .94);
+  box-shadow: var(--shadow-soft);
+  color: var(--color-brand-teal-dark);
+}
+
+.single-product .ct-product-gallery-container .woocommerce-product-gallery__trigger:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.single-product .petshop-has-lightbox .flexy-items .ct-media-container {
+  cursor: zoom-in;
+}
+
+/* O Blocksy fixa o fundo em .7 e a página aparece atrás das fotos. */
+.woocommerce.single-product .pswp__bg {
+  opacity: 1 !important;
 }
 
 .petshop-wishlist-toggle {
